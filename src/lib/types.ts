@@ -146,9 +146,18 @@ export interface GospelSettings {
   text?: string;
 }
 
+// One generated slide of a featured assembly. Built into slides with a stable source id, so edits survive rebuilds.
+export interface PlanItem {
+  id: string;
+  title: string;
+  body: string;
+  layout: LayoutName;
+}
+
 export interface Assembly {
   id: string;
   title: string;
+  plan?: PlanItem[];
   activity: string;
   date: string;
   theme: string;

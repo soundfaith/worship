@@ -1,0 +1,95 @@
+"use client";
+
+import { useState } from "react";
+import { rosaryDraft, type FeaturedDraft, type RosaryChoice, type RosaryVersion } from "@/lib/featured";
+import { Modal } from "@/components/Modal";
+
+export type FeaturedKind = "mass" | "rosary";
+
+const ROSARY_OPTIONS: { value: RosaryChoice; title: string }[] = [
+  { value: "today", title: "Today's Mystery" },
+  { value: "joyful", title: "Joyful Mysteries" },
+  { value: "sorrowful", title: "Sorrowful Mysteries" },
+  { value: "glorious", title: "Glorious Mysteries" },
+  { value: "luminous", title: "Luminous Mysteries" },
+];
+
+const VERSION_OPTIONS: { value: RosaryVersion; title: string; detail: string }[] = [
+  { value: "full", title: "Full version", detail: "Every Hail Mary and mystery prayer" },
+  { value: "simplified", title: "Simplified version", detail: "One slide per decade" },
+];
+
+const OPTION_CLASS = "flex cursor-pointer items-center gap-3 py-1.5 text-stone-800";
+
+export function FeaturedDialog({ onClose, onCreate }: {
+  onClose: () => void;
+  onCreate: (draft: FeaturedDraft) => void;
+}) {
+  const [rosaryChoice, setRosaryChoice] = useState<RosaryChoice>("today");
+  const [version, setVersion] = useState<RosaryVersion>("full");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const submit = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      onCreate(await rosaryDraft(rosaryChoice, version));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not generate this assembly.");
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal labelledBy="featured-title" describedBy="featured-description" onClose={onClose} className="featured-modal">
+      <h2 id="featured-title" className="display text-3xl text-stone-900">Rosary</h2>
+      <p id="featured-description" className="mt-2 text-sm leading-relaxed text-stone-600">
+        Choose a mystery set and how much of the prayer to include.
+      </p>
+
+      <fieldset className="mt-5 space-y-2" disabled={busy}>
+        <legend className="sr-only">Mystery set</legend>
+        {ROSARY_OPTIONS.map((option, i) => (
+          <label key={option.value} className={OPTION_CLASS}>
+            <input
+              type="radio"
+              name="rosary-choice"
+              className="size-4 accent-[var(--accent)]"
+              checked={rosaryChoice === option.value}
+              onChange={() => setRosaryChoice(option.value)}
+              data-initial-focus={i === 0 ? true : undefined}
+            />
+            <span className="flex-1">{option.title}</span>
+          </label>
+        ))}
+      </fieldset>
+      <fieldset className="mt-5 space-y-2" disabled={busy}>
+        <legend className="eyebrow mb-2">Version</legend>
+        {VERSION_OPTIONS.map((option) => (
+          <label key={option.value} className={OPTION_CLASS}>
+            <input
+              type="radio"
+              name="rosary-version"
+              className="size-4 accent-[var(--accent)]"
+              checked={version === option.value}
+              onChange={() => setVersion(option.value)}
+            />
+            <span className="flex-1">
+              {option.title}
+              <span className="block text-xs text-stone-500">{option.detail}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+
+      {error && <p role="alert" className="mt-4 text-sm text-red-600">{error}</p>}
+      <div className="mt-7 flex flex-wrap justify-end gap-2">
+        <button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button>
+        <button type="button" className="btn btn-primary" onClick={submit} disabled={busy}>
+          {busy ? "Preparing…" : "Create assembly"}
+        </button>
+      </div>
+    </Modal>
+  );
+}

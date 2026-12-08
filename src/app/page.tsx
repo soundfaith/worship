@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";import { useCallback, useEffect, use
 import Image from "next/image";
 import { blankAssembly, duplicateAssembly, useAssemblies, useLogoPreference, usePreferredFont, useRecurring, useSoundFaithDiscoveryEligibility } from "@/lib/assemblies";
 import { buildSlides, coverSlide, formatDate } from "@/lib/slides";
+import { applyFeaturedDraft, type FeaturedDraft } from "@/lib/featured";
 import { requestPresentationFullscreen } from "@/lib/fullscreen";
 import { getTemplate, TEMPLATES } from "@/lib/templates";
 import type { Assembly, Slide } from "@/lib/types";
@@ -12,6 +13,13 @@ import { SlideView } from "@/components/SlideView";
 import { Presentation } from "@/components/Presentation";
 import { PresentButton } from "@/components/PresentButton";
 import { ConfirmDialog, PromptDialog } from "@/components/Modal";
+import { FeaturedDialog, type FeaturedKind } from "@/components/FeaturedDialog";
+import { MassConfigDialog } from "@/components/MassConfigDialog";
+
+const FEATURED: { kind: FeaturedKind; title: string; description: string; art: string }[] = [
+  { kind: "mass", title: "This Sunday's Mass", description: "Readings by reference, responses, creed, and hymn slots.", art: "/featured/mass-card.jpg" },
+  { kind: "rosary", title: "Rosary", description: "Today's mystery or a set of mysteries, full or simplified.", art: "/featured/rosary-card.jpg" },
+];
 
 export default function Home() {
   const router = useRouter();
@@ -23,6 +31,7 @@ export default function Home() {
   const [q, setQ] = useState("");
   const [deleteAssembly, setDeleteAssembly] = useState<Assembly | null>(null);
   const [duplicateTarget, setDuplicateTarget] = useState<Assembly | null>(null);
+  const [featuredKind, setFeaturedKind] = useState<FeaturedKind | null>(null);
   const [presenting, setPresenting] = useState<{ assembly: Assembly; slides: Slide[] } | null>(null);
   const [presentationError, setPresentationError] = useState("");
   const presentationRequestRef = useRef(0);
@@ -38,6 +47,17 @@ export default function Home() {
     const a = from ? duplicateAssembly(from) : blankAssembly(preferredFont || undefined);
     if (title) a.title = title;
     if (!from && logoPreference) {
+      a.logo = structuredClone(logoPreference);
+      a.showLogo = true;
+    }
+    setAssemblies((l) => [...l, a]);
+    setDiscoveryEligible(true);
+    router.push(`/assembly/${a.id}`);
+  };
+
+  const createFeatured = (draft: FeaturedDraft) => {
+    const a = applyFeaturedDraft(blankAssembly(preferredFont || undefined), draft);
+    if (logoPreference) {
       a.logo = structuredClone(logoPreference);
       a.showLogo = true;
     }
@@ -118,6 +138,27 @@ export default function Home() {
             </div>
             <SlideStack />
           </div>
+        </section>
+
+        <section className="space-y-6" aria-labelledby="featured-heading">
+          <h2 id="featured-heading" className="eyebrow flex items-center gap-3">
+            <span className="gold-rule" aria-hidden="true" />Featured assemblies
+          </h2>
+          <ul className="grid gap-6 sm:grid-cols-2">
+            {FEATURED.map((f) => (
+              <li key={f.kind}>
+                <button type="button" className="card card-interactive group flex w-full flex-col overflow-hidden text-left" onClick={() => setFeaturedKind(f.kind)}>
+                  <span className="relative block aspect-[16/9] w-full overflow-hidden">
+                    <Image src={f.art} alt="" fill sizes="(min-width: 640px) 50vw, 100vw" className="object-cover transition-transform duration-700 group-hover:scale-[1.03]" />
+                  </span>
+                  <span className="block p-6">
+                    <span className="block font-display text-2xl leading-tight text-stone-900">{f.title}</span>
+                    <span className="mt-1 block text-sm leading-relaxed text-stone-500">{f.description}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
         </section>
 
       <section className="space-y-6">
@@ -219,6 +260,24 @@ export default function Home() {
           onConfirm={(title) => {
             create(duplicateTarget, title);
             setDuplicateTarget(null);
+          }}
+        />
+      )}
+      {featuredKind === "mass" && (
+        <MassConfigDialog
+          onClose={() => setFeaturedKind(null)}
+          onCreate={(draft) => {
+            setFeaturedKind(null);
+            createFeatured(draft);
+          }}
+        />
+      )}
+      {featuredKind === "rosary" && (
+        <FeaturedDialog
+          onClose={() => setFeaturedKind(null)}
+          onCreate={(draft) => {
+            setFeaturedKind(null);
+            createFeatured(draft);
           }}
         />
       )}

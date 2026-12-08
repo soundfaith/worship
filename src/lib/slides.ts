@@ -1,8 +1,11 @@
-import type { Assembly, Celebrant, Slide } from "./types";
+import type { Assembly, Celebrant, Slide, TextBox } from "./types";
 import { uid } from "./store";
 import { chunkLines, DEFAULT_LINES } from "./lyrics";
 import { gospelForAssembly, paginateReading } from "./gospel";
 import { mergeSlides } from "./slide-merge";
+
+// Matches the default content layout body in templates.ts so plan pages split where they render.
+const PLAN_BODY: TextBox = { x: 0.06, y: 0.32, w: 0.88, h: 0.5, size: 28, align: "left", color: "FFFFFF" };
 
 const chunk = <T,>(arr: T[], n: number) => {
   const out: T[][] = [];
@@ -39,10 +42,25 @@ export function buildSlides(a: Assembly): Slide[] {
   }
   if (a.includeTheme && a.theme.trim()) add("theme", "Theme", a.theme.trim(), "theme");
 
+  for (const item of a.plan ?? []) {
+    const pages = paginateReading(item.body, PLAN_BODY);
+    (pages.length ? pages : [item.body]).forEach((body, i) => {
+      s.push({
+        id: uid(),
+        kind: "custom",
+        title: item.title,
+        body,
+        layout: item.layout,
+        groupId: item.id,
+        source: { id: `plan:${item.id}:${i}`, title: item.title, body },
+      });
+    });
+  }
+
   const prayerBody = [a.openingPrayerText.trim(), a.prayerLeader ? `Led by ${a.prayerLeader}` : ""]
     .filter(Boolean)
     .join("\n\n");
-  add("prayer", "Opening Prayer", prayerBody, "prayer");
+  if (!a.plan || prayerBody) add("prayer", "Opening Prayer", prayerBody, "prayer");
 
   const gospel = gospelForAssembly(a);
   if (gospel.include && gospel.text.trim()) {

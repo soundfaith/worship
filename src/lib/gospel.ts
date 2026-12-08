@@ -3,7 +3,7 @@ import matthew from "../../data/gospel/matthew.json";
 import mark from "../../data/gospel/mark.json";
 import luke from "../../data/gospel/luke.json";
 import john from "../../data/gospel/john.json";
-import type { Assembly, GospelSettings } from "./types";
+import type { Assembly, GospelSettings, TextBox } from "./types";
 import { GOSPEL_BODY, GOSPEL_MIN_SIZE, readingFits } from "./layout";
 
 type Verse = { chapter: number; verse: number; paragraph: number; text: string };
@@ -72,10 +72,10 @@ export function gospelForAssembly(a: Pick<Assembly, "date" | "gospel">) {
   };
 }
 
-export function paginateReading(text: string): string[] {
+export function paginateReading(text: string, box: TextBox = GOSPEL_BODY): string[] {
   const pages: string[] = [];
   let page = "";
-  const fits = (value: string) => readingFits(GOSPEL_BODY, value, GOSPEL_MIN_SIZE);
+  const fits = (value: string) => readingFits(box, value, GOSPEL_MIN_SIZE);
   const segments: string[] = [];
   let start = 0;
   for (const match of text.matchAll(/\r?\n[ \t]*\r?\n(?:[ \t]*\r?\n)*/g)) {

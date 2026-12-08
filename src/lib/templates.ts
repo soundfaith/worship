@@ -250,6 +250,19 @@ const PREMIUM_TEMPLATES: Template[] = [
   },
 ];
 
+const FEATURED_TEMPLATES: Template[] = [
+  {
+    id: "sanctuary", name: "Sanctuary", bg: "F7F2E8", fg: "2B2620", accent: "A8803E",
+    fontTitle: "Georgia", fontBody: "Inter", dir: "/featured",
+    backgrounds: [{ id: "sanctuary-soft", name: "Sanctuary", src: "mass-background.jpg" }],
+  },
+  {
+    id: "vigil", name: "Vigil", bg: "14213A", fg: "F4EFE4", accent: "E3C47E",
+    fontTitle: "Georgia", fontBody: "Inter", dir: "/featured",
+    backgrounds: [{ id: "vigil-soft", name: "Vigil", src: "rosary-background.jpg" }],
+  },
+];
+
 const BLANK_TEMPLATE: Template = {
   id: BLANK_TEMPLATE_ID,
   name: "Blank",
@@ -261,7 +274,7 @@ const BLANK_TEMPLATE: Template = {
   layouts: premiumLayouts(BLANK_BACKGROUND_DEFAULT, "29251F", "29251F", "F7F5F0", "atelier"),
 };
 
-export const TEMPLATES: Template[] = [...PREMIUM_TEMPLATES, ...importedTemplates, BLANK_TEMPLATE];
+export const TEMPLATES: Template[] = [...PREMIUM_TEMPLATES, ...FEATURED_TEMPLATES, ...importedTemplates, BLANK_TEMPLATE];
 export const DEFAULT_TEMPLATE = "lumen";
 
 export function getTemplate(id: string): Template {

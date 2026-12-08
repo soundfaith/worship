@@ -18,6 +18,24 @@ export function groupRange(slides: Slide[], index: number): { start: number; end
   return { start, end };
 }
 
+// Moves slides[start, end) so it lands before index `before` of the original list. Returns null when nothing changes.
+export function moveBlock(slides: Slide[], start: number, end: number, before: number): { slides: Slide[]; index: number } | null {
+  if (before >= start && before <= end) return null;
+  const block = slides.slice(start, end);
+  const rest = [...slides.slice(0, start), ...slides.slice(end)];
+  const at = before > end ? before - block.length : before;
+  return { slides: [...rest.slice(0, at), ...block, ...rest.slice(at)], index: at };
+}
+
+// Moves an insertion point out of the middle of a group, to whichever edge of that group is closer.
+export function snapToGroupEdge(slides: Slide[], before: number): number {
+  if (before <= 0 || before >= slides.length) return before;
+  const key = slideGroupKey(slides[before]);
+  if (!key || slideGroupKey(slides[before - 1]) !== key) return before;
+  const { start, end } = groupRange(slides, before);
+  return before - start < end - before ? start : end;
+}
+
 // Moves slides[start, end) past one neighbor. With wholeNeighbor, the neighbor's whole group is passed at once.
 export function moveSlideRange(
   slides: Slide[],

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { DEFAULT_LINES } from "@/lib/lyrics";
 import { uid } from "@/lib/store";
 import { getTemplate } from "@/lib/templates";
@@ -12,12 +12,21 @@ import { SongPreview } from "./SongPreview";
 import { SongResult } from "./SongResult";
 import { SongFilterPanel } from "./SongFilters";
 
+function reorder<T>(list: T[], from: number, to: number): T[] {
+  const next = [...list];
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item);
+  return next;
+}
+
 export function SongsTab({ a, update }: TabProps) {
   const [q, setQ] = useState("");
   const [openUid, setOpenUid] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [adding, setAdding] = useState("");
   const [error, setError] = useState("");
+  const [drag, setDrag] = useState<{ from: number; to: number; startY: number; dy: number; rects: DOMRect[]; gap: number } | null>(null);
+  const listRef = useRef<HTMLOListElement>(null);
   const handleStart = useRef<number | null>(null);
   const { results, total, searching, searchError, getSong, loading, filters, setFilters } = useSongSearch(q);
   const template = getTemplate(a.sectionTemplates.song ?? a.templateId);
@@ -73,6 +82,42 @@ export function SongsTab({ a, update }: TabProps) {
   const setLines = (songUid: string, lines: number) =>
     update(contentPatch(a, { songs: a.songs.map((song) => song.uid === songUid ? { ...song, lines } : song) }));
 
+  const startDrag = (event: ReactPointerEvent<HTMLButtonElement>, index: number) => {
+    if (!listRef.current) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const rects = Array.from(listRef.current.children, (item) => item.getBoundingClientRect());
+    const gap = rects.length > 1 ? rects[1].top - rects[0].bottom : 0;
+    setDrag({ from: index, to: index, startY: event.clientY, dy: 0, rects, gap });
+  };
+  const moveDrag = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (!drag) return;
+    const { rects } = drag;
+    const dy = event.clientY - drag.startY;
+    const center = rects[drag.from].top + rects[drag.from].height / 2 + dy;
+    let to = drag.from;
+    let best = Infinity;
+    rects.forEach((rect, i) => {
+      const distance = Math.abs(center - (rect.top + rect.height / 2));
+      if (distance < best) {
+        best = distance;
+        to = i;
+      }
+    });
+    setDrag({ ...drag, dy, to });
+  };
+  const endDrag = () => {
+    if (drag && drag.to !== drag.from) update(contentPatch(a, { songs: reorder(a.songs, drag.from, drag.to) }));
+    setDrag(null);
+  };
+  const dragShift = (index: number) => {
+    if (!drag) return 0;
+    if (index === drag.from) return drag.dy;
+    const span = drag.rects[drag.from].height + drag.gap;
+    if (drag.to > drag.from && index > drag.from && index <= drag.to) return -span;
+    if (drag.to < drag.from && index < drag.from && index >= drag.to) return span;
+    return 0;
+  };
+
   return (
     <div className="space-y-5">
       <Section title={`Songs${a.songs.length ? ` · ${a.songs.length}` : ""}`}>
@@ -85,29 +130,60 @@ export function SongsTab({ a, update }: TabProps) {
           </div>
         ) : (
           <>
-            <ol className="space-y-3">
-              {a.songs.map((song, index) => (
-                <li key={song.uid} className="overflow-hidden rounded-xl border border-stone-200 bg-surface">
-                  <div className="flex items-center gap-1 px-2 py-2 sm:px-3">
-                    <span className="w-7 shrink-0 text-center text-sm tabular-nums text-stone-400">{index + 1}</span>
-                    <button
-                      type="button"
-                      className="min-w-0 flex-1 truncate py-2 text-left font-medium text-stone-800 hover:text-accent"
-                      aria-expanded={openUid === song.uid}
-                      onClick={() => setOpenUid(openUid === song.uid ? null : song.uid)}
-                    >
-                      {song.title}
-                    </button>
-                    <IconButton icon="up" label="Move up" onClick={() => move(index, -1)} disabled={index === 0} />
-                    <IconButton icon="down" label="Move down" onClick={() => move(index, 1)} disabled={index === a.songs.length - 1} />
-                    <IconButton icon="close" label="Remove song" danger                     onClick={() => update(contentPatch(a, { songs: a.songs.filter((item) => item.uid !== song.uid) }))} />                  </div>
-                  {openUid === song.uid && (
-                    <div className="border-t border-stone-200 p-3 sm:p-4">
-                      <SongPreview title={song.title} source={song.slides} lines={song.lines ?? DEFAULT_LINES} onLines={(count) => setLines(song.uid, count)} template={template} font={a.font} songIndex={index} />
+            <ol ref={listRef} className="space-y-3">
+              {a.songs.map((song, index) => {
+                const isDragging = drag?.from === index;
+                const shift = dragShift(index);
+                return (
+                  <li
+                    key={song.uid}
+                    className={`relative overflow-hidden rounded-xl border bg-surface ${isDragging ? "z-10 border-accent shadow-[var(--shadow-lift)]" : "border-stone-200"}`}
+                    style={{
+                      transform: shift ? `translateY(${shift}px)` : undefined,
+                      transition: drag && !isDragging ? "transform 200ms ease" : undefined,
+                    }}
+                  >
+                    <div className="flex items-center gap-1 px-1.5 py-2 sm:px-3">
+                      <button
+                        type="button"
+                        aria-label={`Reorder ${song.title}`}
+                        title="Drag to reorder (arrow keys also work)"
+                        className="icon-btn !h-10 !w-8 shrink-0 cursor-grab touch-none active:cursor-grabbing"
+                        onPointerDown={(event) => startDrag(event, index)}
+                        onPointerMove={moveDrag}
+                        onPointerUp={endDrag}
+                        onPointerCancel={endDrag}
+                        onKeyDown={(event) => {
+                          if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+                          event.preventDefault();
+                          move(index, event.key === "ArrowUp" ? -1 : 1);
+                        }}
+                      >
+                        <Icon name="grip" className="h-4 w-4" />
+                      </button>
+                      <span className="hidden w-7 shrink-0 text-center text-sm tabular-nums text-stone-400 sm:block">{index + 1}</span>
+                      <button
+                        type="button"
+                        className="min-w-0 flex-1 truncate py-2 text-left font-medium text-stone-800 hover:text-accent"
+                        aria-expanded={openUid === song.uid}
+                        onClick={() => setOpenUid(openUid === song.uid ? null : song.uid)}
+                      >
+                        {song.title}
+                      </button>
+                      <div className="hidden sm:flex">
+                        <IconButton icon="up" label="Move up" onClick={() => move(index, -1)} disabled={index === 0} />
+                        <IconButton icon="down" label="Move down" onClick={() => move(index, 1)} disabled={index === a.songs.length - 1} />
+                      </div>
+                      <IconButton icon="close" label="Remove song" danger onClick={() => update(contentPatch(a, { songs: a.songs.filter((item) => item.uid !== song.uid) }))} />
                     </div>
-                  )}
-                </li>
-              ))}
+                    {openUid === song.uid && (
+                      <div className="border-t border-stone-200 p-3 sm:p-4">
+                        <SongPreview title={song.title} source={song.slides} lines={song.lines ?? DEFAULT_LINES} onLines={(count) => setLines(song.uid, count)} template={template} font={a.font} songIndex={index} />
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
             </ol>
             <div className="sticky bottom-3 z-10 pt-3">
               <button type="button" className="btn btn-primary w-full shadow-lg sm:w-auto" onClick={() => setPickerOpen(true)}>

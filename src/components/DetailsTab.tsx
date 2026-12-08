@@ -5,12 +5,65 @@ import { Section, type TabProps } from "./ui";
 import { SlideView } from "./SlideView";
 import { useLogoPreference } from "@/lib/assemblies";
 import { shrinkImage } from "@/lib/image";
-import type { LogoPlacement } from "@/lib/types";
+import { uid } from "@/lib/store";
+import { captureVideoPoster, deleteVideoBlob, MAX_VIDEO_BYTES, saveVideoBlob } from "@/lib/video";
+import type { Assembly, BackgroundAsset, LogoPlacement } from "@/lib/types";
+import { DEFAULT_DARKEN } from "@/lib/backdrop";
+import { BackdropOptions, BackdropThumb } from "./BackdropThumb";
 
 export function DetailsTab({ a, update }: TabProps) {
   const [logoPreference, setLogoPreference] = useLogoPreference();
   const [error, setError] = useState("");
+  const [backgroundBusy, setBackgroundBusy] = useState(false);
+  const [backgroundError, setBackgroundError] = useState("");
   const selectedBackgroundColor = presentationTemplate(BLANK_TEMPLATE_ID, a.backgroundColor).bg;
+  const library = a.backgrounds ?? [];
+  const main = a.background?.assetId ? a.background : undefined;
+  const mainAsset = library.find((item) => item.id === main?.assetId);
+
+  const uploadBackgrounds = async (files: File[]) => {
+    setBackgroundError("");
+    setBackgroundBusy(true);
+    const added: BackgroundAsset[] = [];
+    const problems: string[] = [];
+    for (const file of files) {
+      try {
+        const id = uid();
+        if (file.type.startsWith("video/")) {
+          if (file.size > MAX_VIDEO_BYTES) {
+            problems.push(`${file.name} is larger than ${Math.round(MAX_VIDEO_BYTES / 1024 / 1024)} MB.`);
+            continue;
+          }
+          const poster = await captureVideoPoster(file);
+          await saveVideoBlob(id, file);
+          added.push({ id, kind: "video", name: file.name, poster });
+        } else if (file.type.startsWith("image/")) {
+          const blob = await fetch(await shrinkImage(file, 1600)).then((response) => response.blob());
+          await saveVideoBlob(id, blob);
+          added.push({ id, kind: "image", name: file.name });
+        } else {
+          problems.push(`${file.name} is not an image or video.`);
+        }
+      } catch (cause) {
+        problems.push(`${file.name} could not be loaded${cause instanceof Error ? `: ${cause.message}` : "."}`);
+      }
+    }
+    if (added.length) {
+      const patch: Partial<Assembly> = { backgrounds: [...library, ...added] };
+      if (!main) patch.background = { assetId: added[0].id, loop: true, darken: DEFAULT_DARKEN };
+      update(patch);
+    }
+    setBackgroundError(problems.join(" "));
+    setBackgroundBusy(false);
+  };
+
+  const removeBackground = async (asset: BackgroundAsset) => {
+    const patch: Partial<Assembly> = { backgrounds: library.filter((item) => item.id !== asset.id) };
+    if (main?.assetId === asset.id) patch.background = undefined;
+    if (a.slides) patch.slides = a.slides.map((slide) => (slide.backdrop?.assetId === asset.id ? { ...slide, backdrop: undefined } : slide));
+    update(patch);
+    await deleteVideoBlob(asset.id).catch(() => undefined);
+  };
 
   const updateLogo = (logo: LogoPlacement | undefined) => {
     update({ logo, showLogo: logo ? (a.showLogo ?? true) : false });
@@ -101,6 +154,74 @@ export function DetailsTab({ a, update }: TabProps) {
               </div>
             )}
           </div>
+      </Section>
+      <Section title="Backgrounds">
+        <div className="min-w-0 space-y-5">
+          <p className="text-sm text-stone-500">Images and looping videos sit behind your text. Choose one to apply to every slide, or pick different ones per slide in the Slides step.</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="btn cursor-pointer">
+              Add images or videos
+              <input
+                type="file"
+                multiple
+                accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime"
+                aria-label="Upload background images or videos"
+                className="sr-only"
+                disabled={backgroundBusy}
+                onChange={(event) => {
+                  const files = Array.from(event.target.files ?? []);
+                  if (files.length) void uploadBackgrounds(files);
+                  event.target.value = "";
+                }}
+              />
+            </label>
+            {backgroundBusy && <span className="text-sm text-stone-500" role="status">Preparing…</span>}
+          </div>
+          {backgroundError && <p role="alert" className="text-sm text-red-700">{backgroundError}</p>}
+
+          <div role="group" aria-label="Main background" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <button
+              type="button"
+              aria-pressed={!main}
+              onClick={() => update({ background: undefined })}
+              className={`flex aspect-video items-center justify-center rounded-xl text-sm font-medium transition ${!main ? "ring-2 ring-accent" : "ring-1 ring-stone-200 hover:ring-accent"}`}
+            >
+              No background
+            </button>
+            {library.map((asset) => {
+              const selected = main?.assetId === asset.id;
+              return (
+                <div key={asset.id} className="group relative">
+                  <button
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => update({ background: { assetId: asset.id, loop: main?.loop ?? true, darken: main?.darken ?? DEFAULT_DARKEN } })}
+                    className={`block w-full overflow-hidden rounded-xl transition ${selected ? "ring-2 ring-accent" : "ring-1 ring-stone-200 hover:ring-accent"}`}
+                  >
+                    <BackdropThumb asset={asset} className="aspect-video w-full" />
+                    <span className="block truncate px-2 py-1.5 text-left text-xs text-stone-600" title={asset.name}>{asset.name}</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${asset.name}`}
+                    onClick={() => void removeBackground(asset)}
+                    className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-xs text-white opacity-100 transition hover:bg-black/80 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100"
+                  >
+                    ✕
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+          {!library.length && <p className="text-sm text-stone-400">No backgrounds yet. Add images or videos to use behind your slides.</p>}
+
+          {main && mainAsset && (
+            <div className="space-y-3 border-t border-stone-200 pt-4">
+              <p className="text-sm font-medium text-stone-700">Applied to every slide</p>
+              <BackdropOptions asset={mainAsset} setting={main} onChange={(background) => update({ background })} />
+            </div>
+          )}
+        </div>
       </Section>
       <Section title="Logo">
           <div className="min-w-0 space-y-4">

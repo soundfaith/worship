@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type TouchEvent } from "react";
 import { presentationTemplate, songIndexes } from "@/lib/templates";
 import { presentationIndexForSwipe } from "@/lib/presentation";
+import { slideBackdrop } from "@/lib/backdrop";
 import type { Assembly, Slide } from "@/lib/types";
 import { Icon } from "./Icon";
 import { SlideView } from "./SlideView";
@@ -106,6 +107,7 @@ export function Presentation({ assembly, slides, onClose, error }: {
               font={assembly.font}
               songIndex={songPositions[index]}
               logo={assembly.showLogo === false ? undefined : assembly.logo}
+              backdrop={slideBackdrop(assembly, slide)}
               className="!rounded-none !shadow-none !ring-0"
               play
             />

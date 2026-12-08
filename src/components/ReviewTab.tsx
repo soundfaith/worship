@@ -1,13 +1,15 @@
 "use client";
 import Image from "next/image";
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
 import { buildSlides } from "@/lib/slides";
 import { gospelForAssembly } from "@/lib/gospel";
 import { GOSPEL_MIN_SIZE, isReadingSlide, readingFits } from "@/lib/layout";
-import { groupRange, moveSlideRange, slideGroupKey } from "@/lib/slide-groups";
+import { groupRange, moveBlock, moveSlideRange, slideGroupKey, snapToGroupEdge } from "@/lib/slide-groups";
 import { uid } from "@/lib/store";
 import { backgroundFor, FONTS, LAYOUT_OPTIONS, layoutFor, layoutNameFor, presentationTemplate, songIndexes, TEMPLATES } from "@/lib/templates";
-import type { ImageProvider, LayoutName, PhotoSearchResult, Rect, Slide, SlidePicture, SlideVideo, Template } from "@/lib/types";
+import type { BackdropSetting, BackgroundAsset, ImageProvider, LayoutName, PhotoSearchResult, Rect, Slide, SlidePicture, SlideVideo, Template } from "@/lib/types";
+import { DEFAULT_DARKEN, slideBackdrop } from "@/lib/backdrop";
+import { BackdropOptions, BackdropThumb } from "./BackdropThumb";
 import { Icon, IconButton } from "./Icon";
 import { SlideView } from "./SlideView";
 import { Presentation } from "./Presentation";
@@ -23,6 +25,37 @@ import { captureVideoPoster, deleteVideoBlob, MAX_VIDEO_BYTES, parseYouTubeId, s
 
 const NO_SLIDES: Slide[] = [];
 const GALLERY_IMAGE_SIZES = "(max-width: 639px) 50vw, (max-width: 1023px) 33vw, 320px";
+
+// Slide thumbnails reorder by pointer. Mouse and pen start after a short move; touch starts after a hold so the strip can still scroll.
+const THUMB_MOVE_SLOP = 6;
+const THUMB_HOLD_MS = 300;
+// Within this distance of the strip's edge, the strip scrolls while a thumbnail is dragged.
+const THUMB_EDGE = 48;
+const THUMB_MAX_SCROLL = 16;
+type ThumbDrag = {
+  index: number;
+  pointerId: number;
+  touch: boolean;
+  horizontal: boolean;
+  startX: number;
+  startY: number;
+  lastX: number;
+  lastY: number;
+  el: HTMLElement;
+  active: boolean;
+  timer?: number;
+  frame?: number;
+  step: number;
+  spans: { start: number; end: number }[];
+  anchor: number;
+  before: number;
+};
+type ThumbDragView = { from: number; before: number; offset: number; step: number; horizontal: boolean };
+
+function groupLabel(slide: Slide) {
+  const key = slideGroupKey(slide);
+  return key?.startsWith("song:") ? "song" : key === "gospel" ? "Gospel reading" : "long content";
+}
 
 export function ReviewTab({ a, update, exportError, presentationError, presentRequest, handledPresentRequestRef }: TabProps & {
   exportError: string;
@@ -41,7 +74,10 @@ export function ReviewTab({ a, update, exportError, presentationError, presentRe
   const [isPresenting, setIsPresenting] = useState(false);
   const [editPanel, setEditPanel] = useState<"text" | "layout" | "background" | "media">("text");
   const [pendingFont, setPendingFont] = useState<{ slideId: string; font: string } | null>(null);
-  const [pendingMove, setPendingMove] = useState<-1 | 1 | null>(null);
+  const [pendingScope, setPendingScope] = useState<{ index: number; apply: (whole: boolean) => void } | null>(null);
+  const [thumbDrag, setThumbDrag] = useState<ThumbDragView | null>(null);
+  const thumbDragRef = useRef<ThumbDrag | null>(null);
+  const thumbDroppedRef = useRef(false);
   const [, setLogoPreference] = useLogoPreference();
   const [imageQuery, setImageQuery] = useState("");
   const [imageProvider, setImageProvider] = useState<ImageProvider>("commons");
@@ -111,9 +147,164 @@ export function ReviewTab({ a, update, exportError, presentationError, presentRe
   };
   const requestMove = (direction: -1 | 1) => {
     const range = groupRange(slides, idx);
-    if (range.end - range.start > 1) setPendingMove(direction);
+    if (range.end - range.start > 1) setPendingScope({ index: idx, apply: (whole) => moveBy(direction, whole) });
     else moveBy(direction, false);
   };
+  // Drops `from` before index `before` of the current list. A grouped slide moved alone may land inside a group; everything else keeps groups intact.
+  const dropSlide = (from: number, before: number, whole: boolean) => {
+    const range = whole ? groupRange(slides, from) : { start: from, end: from + 1 };
+    const target = slideGroupKey(slides[from]) && !whole ? before : snapToGroupEdge(slides, before);
+    const result = moveBlock(slides, range.start, range.end, target);
+    if (!result) return;
+    setSlides(result.slides);
+    setCur(result.index + from - range.start);
+  };
+  const requestDrop = (from: number, before: number) => {
+    if (before === from || before === from + 1) return;
+    const range = groupRange(slides, from);
+    if (range.end - range.start > 1) setPendingScope({ index: from, apply: (whole) => dropSlide(from, before, whole) });
+    else dropSlide(from, before, false);
+  };
+  // Pointer position along the strip's main axis, in scroll-content coordinates so it stays valid while the strip scrolls.
+  const stripPos = (x: number, y: number, horizontal: boolean) => {
+    const nav = slideNavigationRef.current;
+    if (!nav) return horizontal ? x : y;
+    const box = nav.getBoundingClientRect();
+    return horizontal ? x - box.left + nav.scrollLeft : y - box.top + nav.scrollTop;
+  };
+  const updateThumbDrag = (drag: ThumbDrag, x: number, y: number) => {
+    drag.lastX = x;
+    drag.lastY = y;
+    const pos = stripPos(x, y, drag.horizontal);
+    // Insert before the first thumbnail whose middle lies past the pointer.
+    let before = drag.spans.length;
+    for (let i = 0; i < drag.spans.length; i++) {
+      const span = drag.spans[i];
+      if (pos < (span.start + span.end) / 2) {
+        before = i;
+        break;
+      }
+    }
+    drag.before = before;
+    setThumbDrag({ from: drag.index, before, offset: pos - drag.anchor, step: drag.step, horizontal: drag.horizontal });
+  };
+  const autoScrollThumbDrag = (drag: ThumbDrag) => {
+    const nav = slideNavigationRef.current;
+    if (!nav || !drag.active) return;
+    const box = nav.getBoundingClientRect();
+    const horizontal = drag.horizontal;
+    const pointer = horizontal ? drag.lastX - box.left : drag.lastY - box.top;
+    const size = horizontal ? box.width : box.height;
+    const depth = pointer < THUMB_EDGE ? pointer - THUMB_EDGE : pointer > size - THUMB_EDGE ? pointer - (size - THUMB_EDGE) : 0;
+    if (depth) {
+      const before = horizontal ? nav.scrollLeft : nav.scrollTop;
+      const delta = Math.sign(depth) * Math.min(THUMB_MAX_SCROLL, Math.ceil(Math.abs(depth) / 4));
+      if (horizontal) nav.scrollLeft += delta;
+      else nav.scrollTop += delta;
+      if ((horizontal ? nav.scrollLeft : nav.scrollTop) !== before) updateThumbDrag(drag, drag.lastX, drag.lastY);
+    }
+    drag.frame = requestAnimationFrame(() => autoScrollThumbDrag(drag));
+  };
+  const activateThumbDrag = (drag: ThumbDrag) => {
+    const nav = slideNavigationRef.current;
+    const items = Array.from(nav?.querySelectorAll("li") ?? []);
+    if (!nav || items.length < 2) {
+      thumbDragRef.current = null;
+      return;
+    }
+    const first = items[0].getBoundingClientRect();
+    const second = items[1].getBoundingClientRect();
+    drag.horizontal = Math.abs(second.top - first.top) < 4;
+    drag.spans = items.map((el) => {
+      const r = el.getBoundingClientRect();
+      const start = stripPos(r.left, r.top, drag.horizontal);
+      return { start, end: start + (drag.horizontal ? r.width : r.height) };
+    });
+    drag.step = drag.spans[1].start - drag.spans[0].start;
+    drag.anchor = stripPos(drag.lastX, drag.lastY, drag.horizontal);
+    drag.active = true;
+    drag.el.setPointerCapture(drag.pointerId);
+    setThumbDrag({ from: drag.index, before: drag.index, offset: 0, step: drag.step, horizontal: drag.horizontal });
+    drag.frame = requestAnimationFrame(() => autoScrollThumbDrag(drag));
+  };
+  const onThumbPointerDown = (event: PointerEvent<HTMLButtonElement>, index: number) => {
+    thumbDroppedRef.current = false;
+    const drag: ThumbDrag = {
+      index,
+      pointerId: event.pointerId,
+      touch: event.pointerType === "touch",
+      startX: event.clientX,
+      startY: event.clientY,
+      lastX: event.clientX,
+      lastY: event.clientY,
+      el: event.currentTarget,
+      active: false,
+      horizontal: !window.matchMedia("(min-width: 640px)").matches,
+      step: 0,
+      spans: [],
+      anchor: 0,
+      before: index,
+    };
+    thumbDragRef.current = drag;
+    if (drag.touch) drag.timer = window.setTimeout(() => thumbDragRef.current === drag && activateThumbDrag(drag), THUMB_HOLD_MS);
+  };
+  const onThumbPointerMove = (event: PointerEvent<HTMLButtonElement>) => {
+    const drag = thumbDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const moved = Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY);
+    if (!drag.active) {
+      if (moved < THUMB_MOVE_SLOP) return;
+      if (drag.touch) {
+        // Before the hold finishes, a touch scrolls the strip. The thumbnail's touch-action leaves the strip's main axis to us.
+        window.clearTimeout(drag.timer);
+        thumbDroppedRef.current = true;
+        const nav = slideNavigationRef.current;
+        if (nav) {
+          if (drag.horizontal) nav.scrollLeft -= event.clientX - drag.lastX;
+          else nav.scrollTop -= event.clientY - drag.lastY;
+        }
+        drag.lastX = event.clientX;
+        drag.lastY = event.clientY;
+        return;
+      }
+      activateThumbDrag(drag);
+      if (!drag.active) return;
+    }
+    updateThumbDrag(drag, event.clientX, event.clientY);
+  };
+  const endThumbDrag = (event: PointerEvent<HTMLButtonElement>, commit: boolean) => {
+    const drag = thumbDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    window.clearTimeout(drag.timer);
+    thumbDragRef.current = null;
+    if (!drag.active) return;
+    if (drag.frame !== undefined) cancelAnimationFrame(drag.frame);
+    if (drag.el.hasPointerCapture(drag.pointerId)) drag.el.releasePointerCapture(drag.pointerId);
+    thumbDroppedRef.current = true;
+    setThumbDrag(null);
+    if (commit) requestDrop(drag.index, drag.before);
+  };
+  // Other thumbnails slide aside to show where the dragged one will land.
+  const thumbShift = (i: number) => {
+    if (!thumbDrag) return undefined;
+    const { from, before, offset, step, horizontal } = thumbDrag;
+    let shift = 0;
+    if (i === from) shift = offset;
+    else if (from < before && i > from && i < before) shift = -step;
+    else if (before < from && i >= before && i < from) shift = step;
+    if (!shift) return undefined;
+    return horizontal ? `translateX(${shift}px)` : `translateY(${shift}px)`;
+  };
+  useEffect(() => {
+    const nav = slideNavigationRef.current;
+    if (!nav) return;
+    // Blocks scrolling only while a touch drag is active.
+    const block = (event: TouchEvent) => {
+      if (thumbDragRef.current?.active && event.cancelable) event.preventDefault();
+    };
+    nav.addEventListener("touchmove", block, { passive: false });
+    return () => nav.removeEventListener("touchmove", block);
+  }, []);
   const tpl = (s: Slide) => presentationTemplate(a.sectionTemplates[s.kind] ?? a.templateId, a.backgroundColor);
   const updateLogoPosition = (position: { x: number; y: number }) => {
     if (a.logo) {
@@ -125,7 +316,23 @@ export function ReviewTab({ a, update, exportError, presentationError, presentRe
 
   const activeTemplate = slide ? tpl(slide) : undefined;
   const hasBackgrounds = Boolean(activeTemplate?.backgrounds && activeTemplate.backgrounds.length > 0);
-  const activePanel = editPanel === "background" && !hasBackgrounds ? "text" : editPanel;
+  const library = a.backgrounds ?? [];
+  const hasBackgroundPanel = hasBackgrounds || library.length > 0;
+  const activePanel = editPanel === "background" && !hasBackgroundPanel ? "text" : editPanel;
+  const resolvedBackdrop = slide ? slideBackdrop(a, slide) : undefined;
+  const mainAsset = library.find((item) => item.id === a.background?.assetId);
+  const currentBackdrop = slide?.backdrop ?? a.background;
+  const backdropChoices: { key: string; label: string; asset?: BackgroundAsset; selected: boolean; value: BackdropSetting | undefined | null }[] = [
+    { key: "default", label: mainAsset ? mainAsset.name : "No background", asset: mainAsset, selected: slide?.backdrop === undefined, value: undefined },
+    { key: "none", label: "No background", asset: undefined, selected: slide?.backdrop === null, value: null },
+    ...library.map((asset) => ({
+      key: asset.id,
+      label: asset.name,
+      asset,
+      selected: slide?.backdrop?.assetId === asset.id,
+      value: { assetId: asset.id, loop: currentBackdrop?.loop ?? true, darken: currentBackdrop?.darken ?? DEFAULT_DARKEN },
+    })),
+  ];
 
   useEffect(() => {
     const el = slideNavigationRef.current?.querySelector<HTMLButtonElement>(`button[data-slide-index="${idx}"]`);
@@ -358,18 +565,18 @@ export function ReviewTab({ a, update, exportError, presentationError, presentRe
         </Modal>
       )}
 
-      {pendingMove && (() => {
-        const range = groupRange(slides, idx);
-        const label = slideGroupKey(slide)?.startsWith("song:") ? "song" : slideGroupKey(slide) === "gospel" ? "Gospel reading" : "long content";
-        const direction = pendingMove;
+      {pendingScope && (() => {
+        const { index, apply } = pendingScope;
+        const range = groupRange(slides, index);
+        const label = groupLabel(slides[index]);
         return (
-          <Modal labelledBy="move-scope-title" describedBy="move-scope-message" onClose={() => setPendingMove(null)} className="confirm-modal">
+          <Modal labelledBy="move-scope-title" describedBy="move-scope-message" onClose={() => setPendingScope(null)} className="confirm-modal">
             <h2 id="move-scope-title" className="display text-3xl text-stone-900">Move slide</h2>
             <p id="move-scope-message" className="mt-3 text-sm leading-relaxed text-stone-600">This slide is part of a {label} with {range.end - range.start} slides. Move the whole {label} or only this slide?</p>
             <div className="mt-7 flex flex-wrap justify-end gap-2">
-              <button type="button" className="btn" data-initial-focus onClick={() => setPendingMove(null)}>Cancel</button>
-              <button type="button" className="btn" onClick={() => { setPendingMove(null); moveBy(direction, false); }}>Only this slide</button>
-              <button type="button" className="btn btn-primary" onClick={() => { setPendingMove(null); moveBy(direction, true); }}>Whole {label}</button>
+              <button type="button" className="btn" data-initial-focus onClick={() => setPendingScope(null)}>Cancel</button>
+              <button type="button" className="btn" onClick={() => { setPendingScope(null); apply(false); }}>Only this slide</button>
+              <button type="button" className="btn btn-primary" onClick={() => { setPendingScope(null); apply(true); }}>Whole {label}</button>
             </div>
           </Modal>
         );
@@ -400,17 +607,31 @@ export function ReviewTab({ a, update, exportError, presentationError, presentRe
         >
           <ol className="flex w-max gap-2 p-1 sm:w-auto sm:flex-col sm:space-y-2 sm:p-0">
             {slides.map((s, i) => (
-              <li key={s.id}>
+              <li
+                key={s.id}
+                className={`transition-transform duration-150 ${thumbDrag?.from === i ? "relative z-10 opacity-90 drop-shadow-xl transition-none" : ""}`}
+                style={{ transform: thumbShift(i) }}
+              >
                 <button
                   type="button"
                   data-slide-index={i}
                   aria-label={`Slide ${i + 1}: ${s.title || "Untitled"}`}
-                  onClick={() => setCur(i)}
+                  onPointerDown={(event) => onThumbPointerDown(event, i)}
+                  onPointerMove={onThumbPointerMove}
+                  onPointerUp={(event) => endThumbDrag(event, true)}
+                  onPointerCancel={(event) => endThumbDrag(event, false)}
+                  onContextMenu={(event) => {
+                    if (thumbDragRef.current?.active) event.preventDefault();
+                  }}
+                  onClick={() => {
+                    if (thumbDroppedRef.current) return;
+                    setCur(i);
+                  }}
                   tabIndex={i === idx ? 0 : -1}
                   aria-current={i === idx ? "true" : undefined}
-                  className={`block w-24 rounded-lg p-1 text-left transition sm:w-full sm:rounded-md ${i === idx ? "ring-2 ring-accent" : "hover:ring-1 hover:ring-stone-300"}`}
+                  className={`block w-24 cursor-grab touch-pan-y select-none rounded-lg p-1 text-left transition sm:w-full sm:touch-pan-x sm:rounded-md ${i === idx ? "ring-2 ring-accent" : "hover:ring-1 hover:ring-stone-300"}`}
                 >
-                  <SlideView slide={s} template={tpl(s)} font={a.font} songIndex={songPositions[i]} logo={a.showLogo === false ? undefined : a.logo} className="!rounded-sm" />
+                  <SlideView slide={s} template={tpl(s)} font={a.font} songIndex={songPositions[i]} logo={a.showLogo === false ? undefined : a.logo} backdrop={slideBackdrop(a, s)} className="!rounded-sm" />
                   <span className="block truncate px-1 pt-1 text-[10px] text-stone-500 sm:text-xs">{i + 1}. <span className="sm:inline">{s.title}</span></span>
                 </button>
               </li>
@@ -429,6 +650,7 @@ export function ReviewTab({ a, update, exportError, presentationError, presentRe
                 onLogoPositionChange={a.logo && a.showLogo !== false ? updateLogoPosition : undefined}
                 onPictureChange={(picture) => setPicture(slide.id, picture)}
                 onVideoFrameChange={(videoFrame) => setVideoFrame(slide.id, videoFrame)}
+                backdrop={slideBackdrop(a, slide)}
                 play
               />
             </div>
@@ -441,7 +663,7 @@ export function ReviewTab({ a, update, exportError, presentationError, presentRe
               {([
                 ["text", "Style"],
                 ["layout", "Layout"],
-                ...(hasBackgrounds ? [["background", "Background"] as const] : []),
+                ...(hasBackgroundPanel ? [["background", "Background"] as const] : []),
                 ["media", "Media"],
               ] as const).map(([id, label]) => (
                 <button
@@ -533,6 +755,42 @@ export function ReviewTab({ a, update, exportError, presentationError, presentRe
             )}
             </div>
             <div hidden={activePanel !== "background"} className="space-y-4">
+            {library.length > 0 && (
+              <section className="card min-w-0 space-y-4 p-4 sm:p-6" aria-label="Slide background">
+                <div>
+                  <h3 className="display text-2xl">Slide background</h3>
+                  <p className="text-sm text-stone-500">Behind this slide&apos;s text. Default follows the main background chosen in the Template step.</p>
+                </div>
+                {slide.backgroundImage && (
+                  <p className="rounded-xl bg-stone-50 p-3 text-sm text-stone-600 dark:bg-stone-900">A photo background is set on this slide, so it covers the backdrop.</p>
+                )}
+                <div role="group" aria-label="Choose slide background" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {backdropChoices.map((choice) => (
+                    <button
+                      key={choice.key}
+                      type="button"
+                      aria-pressed={choice.selected}
+                      onClick={() => patch({ backdrop: choice.value })}
+                      className={`min-w-0 overflow-hidden rounded-xl text-left transition ${choice.selected ? "ring-2 ring-accent" : "ring-1 ring-stone-200 hover:ring-accent"}`}
+                    >
+                      {choice.asset ? (
+                        <BackdropThumb asset={choice.asset} className="aspect-video w-full" />
+                      ) : (
+                        <span className="block aspect-video w-full bg-stone-100" />
+                      )}
+                      <span className="line-clamp-2 block px-2 py-1.5 text-xs text-stone-600">{choice.label}</span>
+                    </button>
+                  ))}
+                </div>
+                {resolvedBackdrop && (
+                  <BackdropOptions
+                    asset={resolvedBackdrop.asset}
+                    setting={{ assetId: resolvedBackdrop.asset.id, loop: resolvedBackdrop.loop, darken: resolvedBackdrop.darken }}
+                    onChange={(setting) => patch({ backdrop: setting })}
+                  />
+                )}
+              </section>
+            )}
             {hasBackgrounds ? (
               <section className="space-y-4" aria-label="Slide backgrounds">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -554,7 +812,7 @@ export function ReviewTab({ a, update, exportError, presentationError, presentRe
                   ))}
                 </div>
               </section>
-            ) : (
+            ) : library.length ? null : (
               <div className="py-8 text-center text-stone-500">
                 <p className="text-base font-medium text-stone-700">No background artwork</p>
                 <p className="mt-1 text-sm text-stone-500">

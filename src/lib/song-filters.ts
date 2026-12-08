@@ -16,7 +16,7 @@ export interface SongFilters {
 }
 
 export const DEFAULT_SONG_FILTERS: SongFilters = {
-  showOtherLanguages: false,
+  showOtherLanguages: true,
   tempo: "all",
   energy: null,
   themes: [],

@@ -10,22 +10,43 @@ import { SongsTab } from "@/components/SongsTab";
 import { ContentTab } from "@/components/ContentTab";
 import { ReviewTab } from "@/components/ReviewTab";
 import { Icon } from "@/components/Icon";
+import { PresentButton } from "@/components/PresentButton";
 
-const TABS = ["Template", "Content", "Songs", "Edit & Present"] as const;
+const TABS = ["Template", "Content", "Songs", "Slides"] as const;
+const STEP_EXIT_MS = 200;
 
 export function AssemblyEditor({ id }: { id: string }) {
   const [assemblies, setAssemblies] = useAssemblies();
   const [, setDiscoveryEligible] = useSoundFaithDiscoveryEligibility();
   const [tab, setTab] = useState<(typeof TABS)[number]>("Template");
+  const [shown, setShown] = useState<(typeof TABS)[number]>("Template");
+  const [leaving, setLeaving] = useState(false);
+  const [direction, setDirection] = useState<"forward" | "back">("forward");
+  const swapTimerRef = useRef(0);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
   const [presentationError, setPresentationError] = useState("");
   const [presentRequest, setPresentRequest] = useState(0);
   const handledPresentRequestRef = useRef(0);
   const a = assemblies.find((x) => x.id === id);
+  const goTo = (next: (typeof TABS)[number]) => {
+    if (next === tab) return;
+    handledPresentRequestRef.current = presentRequest;
+    setTab(next);
+    setDirection(TABS.indexOf(next) > TABS.indexOf(shown) ? "forward" : "back");
+    setLeaving(true);
+    window.clearTimeout(swapTimerRef.current);
+    swapTimerRef.current = window.setTimeout(() => {
+      setShown(next);
+      setLeaving(false);
+    }, STEP_EXIT_MS);
+  };
   const requestPresentation = useCallback(() => {
     setPresentationError("");
-    setTab("Edit & Present");
+    window.clearTimeout(swapTimerRef.current);
+    setTab("Slides");
+    setShown("Slides");
+    setLeaving(false);
     setPresentRequest((request) => request + 1);
     void requestPresentationFullscreen(true).catch((error: unknown) => {
       setPresentationError(error instanceof Error ? error.message : "Could not enter fullscreen.");
@@ -35,6 +56,8 @@ export function AssemblyEditor({ id }: { id: string }) {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [tab]);
+
+  useEffect(() => () => window.clearTimeout(swapTimerRef.current), []);
 
   useEffect(() => {
     const onPresent = () => requestPresentation();
@@ -70,72 +93,55 @@ export function AssemblyEditor({ id }: { id: string }) {
     }
   };
   return (
-    <div className="space-y-8 sm:space-y-10">
-      <div className="space-y-5">
-        <Link href="/" className="text-sm text-stone-500 transition-colors hover:text-accent">← Assemblies</Link>
-        <div className="flex flex-col items-start gap-4">
-          <div>
-            <h1 className="display mt-3 text-stone-900">{a.title || "New assembly"}</h1>
-          </div>
-          <div className="flex flex-wrap items-center justify-start gap-3">
-            <button
-              type="button"
-              className="btn btn-primary !px-5 !py-3 sm:!px-6 sm:!py-3.5 !text-base sm:!text-lg font-medium !gap-2.5 !rounded-xl shadow-md transition hover:-translate-y-0.5 hover:shadow-lg"
-              onClick={requestPresentation}
-            >
-              <Icon name="present" className="h-5 w-5 sm:h-6 sm:w-6" />
-              <span>Present</span>
-            </button>
-            <button
-              type="button"
-              className="btn !px-5 !py-3 sm:!px-6 sm:!py-3.5 !text-base sm:!text-lg font-medium !gap-2.5 !rounded-xl shadow-md transition hover:-translate-y-0.5 hover:shadow-lg"
-              disabled={exporting}
-              onClick={() => void exportAssembly()}
-            >
-              <Icon name="download" className="h-5 w-5 sm:h-6 sm:w-6" />
-              <span className="sm:hidden">{exporting ? "Preparing…" : "Download"}</span>
-              <span className="hidden sm:inline">{exporting ? "Preparing download…" : "Download PowerPoint"}</span>
-            </button>
-          </div>
-          {exportError && tab !== "Edit & Present" && <p role="alert" className="rounded-xl border border-red-500 p-3 text-sm text-red-600">{exportError}</p>}
-          {presentationError && tab !== "Edit & Present" && <p role="status" className="text-sm text-amber-700">{presentationError}</p>}
-        </div>
-      </div>
-
-      <nav aria-label="Assembly steps" className="relative my-3 grid grid-cols-4 gap-1 py-3 sm:my-6 sm:gap-2 sm:py-4">
-        <span aria-hidden="true" className="absolute left-[12.5%] right-[12.5%] top-[2.125rem] h-px bg-stone-200 sm:top-11" />
-          {TABS.map((step, index) => (
-            <button
-              key={step}
-              type="button"
-              onClick={() => {
-                handledPresentRequestRef.current = presentRequest;
-                setTab(step);
-              }}
-              aria-current={tab === step ? "step" : undefined}
-              className={`stepper-item relative z-10 flex min-w-0 cursor-pointer flex-col items-center gap-1.5 rounded-xl py-1 text-center text-[11px] transition sm:gap-2 sm:text-sm ${tab === step ? "is-current" : ""}`}
-            >
-              <span className="stepper-number grid h-9 w-9 place-items-center rounded-full border text-sm font-semibold tabular-nums sm:h-12 sm:w-12 sm:border-2 sm:text-lg">{index + 1}</span>
-              <span className="max-w-full truncate">{step}</span>
-            </button>
-          ))}
-      </nav>
-
-      {tab === "Template" && <DetailsTab a={a} update={update} />}
-      {tab === "Content" && <ContentTab a={a} update={update} />}
-      {tab === "Songs" && <SongsTab a={a} update={update} />}
-      {tab === "Edit & Present" && <ReviewTab a={a} update={update} exportError={exportError} presentationError={presentationError} presentRequest={presentRequest} handledPresentRequestRef={handledPresentRequestRef} />}
-
-      {tab !== "Edit & Present" && (
-        <div className="flex justify-between border-t border-stone-200 pt-5">
-          {tab !== TABS[0]
-            ? <button className="btn" onClick={() => setTab(TABS[TABS.indexOf(tab) - 1])}>Back</button>
-            : <span />}
-          <button className="btn btn-primary" onClick={() => setTab(TABS[TABS.indexOf(tab) + 1])}>
-            {tab === "Songs" ? "Edit & present" : "Continue"}
-          </button>
+    <div className="space-y-8 overflow-x-clip pb-28 sm:space-y-10 sm:pb-32">
+      {(exportError || presentationError) && tab !== "Slides" && (
+        <div className="space-y-2">
+          {exportError && <p role="alert" className="rounded-xl border border-red-500 p-3 text-sm text-red-600">{exportError}</p>}
+          {presentationError && <p role="status" className="text-sm text-amber-700">{presentationError}</p>}
         </div>
       )}
+
+      <div key={shown} className={`step-panel ${direction === "forward" ? "is-forward" : "is-back"} ${leaving ? "is-leaving" : ""}`}>
+        {shown === "Template" && <DetailsTab a={a} update={update} />}
+        {shown === "Content" && <ContentTab a={a} update={update} />}
+        {shown === "Songs" && <SongsTab a={a} update={update} />}
+        {shown === "Slides" && <ReviewTab a={a} update={update} exportError={exportError} presentationError={presentationError} presentRequest={presentRequest} handledPresentRequestRef={handledPresentRequestRef} />}
+      </div>
+
+      <nav aria-label="Assembly steps" className="fixed inset-x-0 bottom-0 z-30 !mb-0 border-t border-stone-200/70 bg-surface/90 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] shadow-[var(--shadow-lift)] backdrop-blur-xl sm:inset-x-auto sm:bottom-6 sm:left-1/2 sm:w-max sm:-translate-x-1/2 sm:rounded-full sm:border sm:p-2 sm:pb-2 sm:pl-3">
+        <span aria-hidden="true" className="absolute inset-x-0 top-0 block h-px bg-stone-200 sm:hidden" />
+        <span aria-hidden="true" className="absolute left-0 top-0 block h-px bg-accent transition-[width] duration-500 sm:hidden" style={{ width: `${(TABS.indexOf(tab) / (TABS.length - 1)) * 100}%` }} />
+        <div className="flex items-center justify-between gap-2 px-3 pt-3 sm:gap-3 sm:px-0 sm:pt-0">
+          <ol className="flex min-w-0 items-center gap-1 sm:gap-1.5">
+            {TABS.map((step, index) => (
+              <li key={step} className="shrink-0">
+                <button
+                  type="button"
+                  aria-current={tab === step ? "step" : undefined}
+                  onClick={() => goTo(step)}
+                  className={`stepper-item flex items-center gap-1.5 rounded-full py-0.5 pr-1 transition sm:pr-3 ${tab === step ? "is-current" : ""}`}
+                >
+                  <span className="stepper-number grid h-8 w-8 place-items-center rounded-full border font-display text-base tabular-nums sm:h-9 sm:w-9">{index + 1}</span>
+                  <span className={`${tab === step ? "" : "hidden"} whitespace-nowrap text-xs font-medium sm:inline sm:text-sm`}>{step}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+          <div className="flex items-center gap-2 sm:gap-2.5">
+            <DownloadButton disabled={exporting} onClick={() => void exportAssembly()} className="icon-btn !h-12 !w-12 border border-stone-200 bg-surface" />
+            <PresentButton size="md" onClick={requestPresentation} />
+          </div>
+        </div>
+      </nav>
     </div>
   );
 }
+
+function DownloadButton({ onClick, disabled, className }: { onClick: () => void; disabled: boolean; className: string }) {
+  return (
+    <button type="button" className={className} aria-label="Download PowerPoint" title="Download PowerPoint" disabled={disabled} onClick={onClick}>
+      <Icon name="download" className="h-5 w-5" />
+    </button>
+  );
+}
+

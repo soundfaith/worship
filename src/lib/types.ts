@@ -32,12 +32,28 @@ export interface SlideSource {
   body: string;
 }
 
+// An uploaded background image or video. The file lives in IndexedDB under `id`; `poster` is a JPEG data URL for videos.
+export interface BackgroundAsset {
+  id: string;
+  kind: "image" | "video";
+  name: string;
+  poster?: string;
+}
+
+// How a background is shown behind a slide's text. `darken` is the scrim strength in percent (0-80).
+export interface BackdropSetting {
+  assetId: string;
+  loop: boolean;
+  darken: number;
+}
+
 export interface Slide {
   id: string;
   kind: SlideKind;
   songUid?: string;
   groupId?: string; // ties the pages of one long content item together
   source?: SlideSource; // undefined for slides added by hand
+  backdrop?: BackdropSetting | null; // undefined uses the assembly background; null shows none
   video?: SlideVideo;
   videoFrame?: Rect; // where the video sits on the slide; undefined means full slide
   picture?: SlidePicture;
@@ -144,6 +160,8 @@ export interface Assembly {
   backgroundColor?: string;
   font?: string;
   sectionTemplates: Partial<Record<SlideKind, string>>;
+  backgrounds?: BackgroundAsset[];
+  background?: BackdropSetting; // applied to every slide unless a slide overrides it
   logo?: LogoPlacement;
   showLogo?: boolean;
   includeWelcome: boolean;

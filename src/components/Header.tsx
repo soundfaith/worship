@@ -6,9 +6,6 @@ import { Icon } from "./Icon";
 import Image from "next/image";
 import { Modal } from "./Modal";
 import { ThemeToggle } from "./ThemeToggle";
-import { useAssemblies } from "@/lib/assemblies";
-import { exportPptx } from "@/lib/export";
-import type { Assembly } from "@/lib/types";
 
 const NAV = [
   { href: "/", label: "Assemblies" },
@@ -17,7 +14,6 @@ const NAV = [
 
 export function Header() {
   const [open, setOpen] = useState(false);
-  const [assemblies] = useAssemblies();
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 640px)");
     const closeOnDesktop = () => { if (desktop.matches) setOpen(false); };
@@ -25,7 +21,7 @@ export function Header() {
     return () => desktop.removeEventListener("change", closeOnDesktop);
   }, []);
   return (
-    <header className="sticky top-0 z-20 border-b border-stone-200/70 bg-canvas/80 backdrop-blur-md">
+    <header className="sticky top-0 z-20 bg-canvas/80 backdrop-blur-xl">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
         <Link href="/" className="flex items-center gap-2.5" aria-label="Assembly by SoundFaith home">
           <span className="assembly-mark grid h-10 w-10 shrink-0 place-items-center rounded-full" aria-hidden="true">
@@ -48,12 +44,12 @@ export function Header() {
           <ThemeToggle />
         </div>
         <div className="flex items-center gap-1.5 sm:hidden">
-          <Suspense fallback={null}><EditorHeaderActions assemblies={assemblies} /></Suspense>
           <button type="button" className="icon-btn mobile-menu-trigger" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} aria-controls="mobile-menu" onClick={() => setOpen(!open)}>
             <Icon name={open ? "close" : "menu"} />
           </button>
         </div>
       </div>
+      <span aria-hidden="true" className="header-glow pointer-events-none absolute inset-x-0 bottom-0 h-px" />
       {open && <Modal labelledBy="mobile-menu-title" onClose={() => setOpen(false)} className="menu-drawer">
         <div id="mobile-menu" className="flex h-full flex-col p-6">
           <div className="mb-8 flex items-center justify-between">
@@ -69,29 +65,6 @@ export function Header() {
         </div>
       </Modal>}
     </header>
-  );
-}
-
-function EditorHeaderActions({ assemblies }: { assemblies: Assembly[] }) {
-  const [exporting, setExporting] = useState(false);
-  const path = usePathname();
-  const isEditor = path.startsWith("/assembly/");
-  const currentAssembly = isEditor ? assemblies.find((assembly) => path === `/assembly/${assembly.id}`) : undefined;
-  const exportCurrent = async () => {
-    if (!currentAssembly) return;
-    setExporting(true);
-    try { await exportPptx(currentAssembly); }
-    catch (error) { window.alert(error instanceof Error ? error.message : "Download failed."); }
-    finally { setExporting(false); }
-  };
-  if (!isEditor) return null;
-  return (
-    <>
-      <div className="flex items-center gap-1 sm:hidden">
-        <button type="button" aria-label="Present" title="Present" className="btn btn-primary !h-11 !w-11 !min-h-0 !rounded-full !p-0" onClick={() => window.dispatchEvent(new CustomEvent("assembly:present"))}><Icon name="present" className="h-5 w-5" /></button>
-        <button type="button" className="icon-btn border border-stone-200 bg-surface" aria-label="Download PowerPoint" title="Download PowerPoint" disabled={exporting} onClick={() => void exportCurrent()}><Icon name="download" /></button>
-      </div>
-    </>
   );
 }
 
@@ -112,7 +85,7 @@ function Navigation({ path, onNavigate, vertical }: { path: string | null; onNav
           onClick={onNavigate}
           aria-current={active(n.href) ? "page" : undefined}
           className={`rounded-full px-4 ${vertical ? "py-3" : "py-1.5"} transition-colors ${
-            active(n.href) ? "bg-stone-100 text-stone-900" : "text-stone-500 hover:text-stone-900"
+            active(n.href) ? "bg-accent/12 text-stone-900 font-medium" : "text-stone-500 hover:text-stone-900"
           }`}
         >
           {n.label}

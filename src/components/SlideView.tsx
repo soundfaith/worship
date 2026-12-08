@@ -7,6 +7,7 @@ import { pictureHeight, placeBox } from "@/lib/picture";
 import { backgroundFor, BLANK_TEMPLATE_ID, layoutFor } from "@/lib/templates";
 import { videoObjectUrl, videoPoster, youtubeEmbedUrl } from "@/lib/video";
 import type { Layout, LogoPlacement, Rect, Slide, SlidePicture, SlideVideo, Template, TextBox } from "@/lib/types";
+import { backdropTemplate, type ResolvedBackdrop } from "@/lib/backdrop";
 
 const pct = (r: Rect): CSSProperties => ({
   position: "absolute",
@@ -60,7 +61,42 @@ function useArt(template: Template, name: string | undefined, layout: Layout | u
 
 const FULL_FRAME: Rect = { x: 0, y: 0, w: 1, h: 1 };
 
-export function SlideView({ slide, template, className = "", font, songIndex = 0, logo, onLogoPositionChange, onPictureChange, onVideoFrameChange, play = false }: {
+// Full-bleed image or video behind the text. Thumbnails show the poster instead of playing.
+function BackdropLayer({ backdrop, play }: { backdrop: ResolvedBackdrop; play: boolean }) {
+  const { asset, loop, darken } = backdrop;
+  const needsFile = asset.kind === "image" || play;
+  const [loaded, setLoaded] = useState<{ id: string; url?: string }>();
+  useEffect(() => {
+    if (!needsFile) return;
+    let live = true;
+    videoObjectUrl(asset.id).then((url) => live && setLoaded({ id: asset.id, url }), () => undefined);
+    return () => {
+      live = false;
+    };
+  }, [asset.id, needsFile]);
+  const url = loaded?.id === asset.id ? loaded.url : undefined;
+
+  const fill = "absolute inset-0 h-full w-full object-cover";
+  let media: ReactNode = null;
+  if (asset.kind === "image") {
+    // eslint-disable-next-line @next/next/no-img-element
+    media = url && <img src={url} alt="" className={fill} draggable={false} />;
+  } else if (play && url) {
+    media = <video src={url} poster={asset.poster} muted autoPlay playsInline loop={loop} className={fill} />;
+  } else if (asset.poster) {
+    // eslint-disable-next-line @next/next/no-img-element
+    media = <img src={asset.poster} alt="" className={fill} draggable={false} />;
+  }
+  return (
+    <div className="absolute inset-0 overflow-hidden">
+      {media}
+      {darken > 0 && <div className="absolute inset-0" style={{ backgroundColor: `rgba(0, 0, 0, ${darken / 100})` }} />}
+    </div>
+  );
+}
+
+
+export function SlideView({ slide, template: baseTemplate, className = "", font, songIndex = 0, logo, onLogoPositionChange, onPictureChange, onVideoFrameChange, play = false, backdrop }: {
   slide: Slide;
   template: Template;
   className?: string;
@@ -71,20 +107,24 @@ export function SlideView({ slide, template, className = "", font, songIndex = 0
   onPictureChange?: (picture: SlidePicture) => void;
   onVideoFrameChange?: (frame: Rect) => void;
   play?: boolean;
+  backdrop?: ResolvedBackdrop;
 }) {
   const frame = `relative aspect-video w-full overflow-hidden rounded-xl shadow-sm ring-1 ring-black/10 dark:ring-white/10 ${className}`;
+  const template = useMemo(() => (backdrop ? backdropTemplate(baseTemplate) : baseTemplate), [backdrop, baseTemplate]);
   const { kind, image, layout, textColor } = slide;
   const found = useMemo(() => layoutFor(template, { kind, image, layout, textColor }), [template, kind, image, layout, textColor]);
-  const background = slide.backgroundImage ? undefined : backgroundFor(template, slide, songIndex);
+  const background = slide.backgroundImage || backdrop ? undefined : backgroundFor(template, slide, songIndex);
   const hasArtwork = template.id !== BLANK_TEMPLATE_ID;
   const photo = slide.backgroundImage?.data;
+  const showArtwork = !background && !backdrop && (hasArtwork || !!photo);
   const art = useArt(
     template,
-    background || (!hasArtwork && !photo) ? undefined : found?.name,
-    background || (!hasArtwork && !photo) ? undefined : found?.layout,
+    showArtwork ? found?.name : undefined,
+    showArtwork ? found?.layout : undefined,
     photo,
     slide.backgroundImage?.sourceUrl,
   );
+
   const [failedSrc, setFailedSrc] = useState("");
   const backgroundSrc = background ? `${template.dir}/${background.src}` : undefined;
   const [dragPosition, setDragPosition] = useState<{ x: number; y: number } | null>(null);
@@ -127,6 +167,7 @@ export function SlideView({ slide, template, className = "", font, songIndex = 0
     const { layout } = found;
     return (
       <div className={frame} style={{ containerType: "inline-size", background: `#${template.bg}` }}>
+        {backdrop && <BackdropLayer backdrop={backdrop} play={play} />}
         {(backgroundSrc || art?.url) && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={backgroundSrc ?? art?.url} alt="" className="absolute inset-0 h-full w-full" draggable={false} onError={() => backgroundSrc && setFailedSrc(backgroundSrc)} />
@@ -194,6 +235,7 @@ export function SlideView({ slide, template, className = "", font, songIndex = 0
       className={`${frame} flex flex-col items-center px-[6%] py-[4%] text-center`}
       style={{ background: `#${template.bg}`, color: `#${template.fg}`, containerType: "inline-size" }}
     >
+      {backdrop && <BackdropLayer backdrop={backdrop} play={play} />}
       {slide.picture && <PictureLayer picture={slide.picture} onChange={onPictureChange} />}
       <div
         style={{
@@ -226,20 +268,23 @@ function FreeLayer({ box, onChange, movable = true, className = "", children }: 
   const [live, setLive] = useState<Rect | null>(null);
   const liveRef = useRef<Rect | null>(null);
   const dragRef = useRef<FreeDrag | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const current = live ?? box;
 
+  // The pointer is captured on the block itself, even when the drag starts on the resize handle.
   const startDrag = (event: PointerEvent<HTMLElement>, mode: FreeDrag["mode"]) => {
-    if (!onChange || (mode === "move" && !movable)) return;
-    const bounds = event.currentTarget.parentElement?.getBoundingClientRect();
+    const root = rootRef.current;
+    if (!onChange || !root || (mode === "move" && !movable)) return;
+    const bounds = root.parentElement?.getBoundingClientRect();
     if (!bounds) return;
     event.preventDefault();
     event.stopPropagation();
     dragRef.current = { mode, startX: event.clientX, startY: event.clientY, box: current, width: bounds.width, height: bounds.height };
-    event.currentTarget.setPointerCapture(event.pointerId);
+    root.setPointerCapture(event.pointerId);
   };
   const move = (event: PointerEvent<HTMLElement>) => {
     const drag = dragRef.current;
-    if (!drag || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    if (!drag) return;
     const dx = (event.clientX - drag.startX) / drag.width;
     const dy = (event.clientY - drag.startY) / drag.height;
     const start = drag.box;
@@ -248,7 +293,8 @@ function FreeLayer({ box, onChange, movable = true, className = "", children }: 
     setLive(next);
   };
   const finish = (event: PointerEvent<HTMLElement>) => {
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    const root = rootRef.current;
+    if (root?.hasPointerCapture(event.pointerId)) root.releasePointerCapture(event.pointerId);
     if (liveRef.current) onChange?.(liveRef.current);
     dragRef.current = null;
     liveRef.current = null;
@@ -257,6 +303,7 @@ function FreeLayer({ box, onChange, movable = true, className = "", children }: 
 
   return (
     <div
+      ref={rootRef}
       onPointerDown={(event) => startDrag(event, "move")}
       onPointerMove={move}
       onPointerUp={finish}

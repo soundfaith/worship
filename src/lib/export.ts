@@ -1,9 +1,11 @@
 import { fitSize, isReadingSlide, readingFontSize } from "./layout";
+import JSZip from "jszip";
 import { renderArt, renderBackground, renderPhotoBackground } from "./art";
 import { pictureHeight } from "./picture";
 import { backgroundFor, BLANK_TEMPLATE_ID, DEFAULT_FONT, layoutFor, presentationTemplate, songIndexes } from "./templates";
 import { blobToDataUrl, loadVideoBlob, youtubeThumbnailUrl, youtubeWatchUrl } from "./video";
-import type { Assembly, Rect, Slide, SlideKind, SlidePicture, SlideVideo } from "./types";
+import type { Assembly, BackgroundAsset, Rect, Slide, SlideKind, SlidePicture, SlideVideo } from "./types";
+import { backdropTemplate, slideBackdrop, type ResolvedBackdrop } from "./backdrop";
 import type PptxGenJS from "pptxgenjs";
 
 type PptxSlide = ReturnType<PptxGenJS["addSlide"]>;
@@ -40,15 +42,43 @@ async function addVideoSlide(slide: PptxSlide, video: SlideVideo, frame: Rect) {
   }
   const blob = await loadVideoBlob(video.id);
   if (!blob) throw new Error(`The video "${video.name}" is missing from this browser. Add it again in the Media tab.`);
-  const data = (await blobToDataUrl(blob)).replace(/^data:/, "");
-  slide.addMedia({ type: "video", data, ...box, ...(video.poster ? { cover: video.poster } : {}) });
+  slide.addMedia({ type: "video", data: await videoData(blob), ...box, ...(video.poster ? { cover: video.poster } : {}) });
+}
+
+// pptxgenjs names the embedded file after the MIME subtype, so a .mov or untyped file becomes a broken ".quicktime" or
+// empty extension that PowerPoint rejects. Those containers are labelled MP4, which PowerPoint reads.
+async function videoData(blob: Blob): Promise<string> {
+  const mime = blob.type === "video/webm" ? "video/webm" : "video/mp4";
+  return (await blobToDataUrl(blob)).replace(/^data:[^;,]*/, `data:${mime}`).replace(/^data:/, "");
+}
+
+async function backdropImage(asset: BackgroundAsset): Promise<string> {
+  const blob = await loadVideoBlob(asset.id);
+  if (!blob) throw new Error(`The background "${asset.name}" is missing from this browser. Add it again in the Background step.`);
+  return (await blobToDataUrl(blob)).slice(5);
+}
+
+const darkenRect = (darken: number) => ({
+  x: 0,
+  y: 0,
+  w: SW,
+  h: SH,
+  fill: { color: "000000", transparency: 100 - darken },
+  line: { type: "none" as const },
+});
+
+// PowerPoint cannot loop an embedded video from pptxgenjs, so a video backdrop plays once on each slide.
+async function addVideoBackdrop(pres: PptxGenJS, slide: PptxSlide, backdrop: ResolvedBackdrop) {
+  const { asset, darken } = backdrop;
+  await addVideoSlide(slide, { kind: "file", id: asset.id, name: asset.name, poster: asset.poster }, FULL_SLIDE);
+  if (darken > 0) slide.addShape(pres.ShapeType.rect, darkenRect(darken));
 }
 
 export async function exportPptx(a: Assembly) {
-  return exportSlides({ title: a.title, date: a.date, slides: a.slides ?? [], templateId: a.templateId, sectionTemplates: a.sectionTemplates, font: a.font, backgroundColor: a.backgroundColor, logo: a.showLogo === false ? undefined : a.logo });
+  return exportSlides({ title: a.title, date: a.date, slides: a.slides ?? [], templateId: a.templateId, sectionTemplates: a.sectionTemplates, font: a.font, backgroundColor: a.backgroundColor, logo: a.showLogo === false ? undefined : a.logo, library: a });
 }
 
-export async function exportSlides({ title, date, slides, templateId, sectionTemplates = {}, font, backgroundColor, logo }: {
+export async function exportSlides({ title, date, slides, templateId, sectionTemplates = {}, font, backgroundColor, logo, library = {} }: {
   title: string;
   date?: string;
   slides: Slide[];
@@ -57,28 +87,49 @@ export async function exportSlides({ title, date, slides, templateId, sectionTem
   font?: string;
   backgroundColor?: string;
   logo?: Assembly["logo"];
+  library?: Pick<Assembly, "backgrounds" | "background">;
 }) {
   const PptxGenJS = (await import("pptxgenjs")).default;
   const pres = new PptxGenJS();
   pres.layout = "LAYOUT_16x9";
   pres.title = title || "Assembly";
 
+  // Each image backdrop becomes a slide master, so the picture is stored once rather than on every slide.
+  const backdrops = slides.map((sl) => slideBackdrop(library, sl));
+  const masters = new Map<string, string>();
+  for (const backdrop of backdrops) {
+    if (backdrop?.asset.kind !== "image") continue;
+    const key = `${backdrop.asset.id}:${backdrop.darken}`;
+    if (masters.has(key)) continue;
+    const name = `Backdrop${masters.size + 1}`;
+    masters.set(key, name);
+    pres.defineSlideMaster({
+      title: name,
+      background: { data: await backdropImage(backdrop.asset) },
+      objects: backdrop.darken > 0 ? [{ rect: darkenRect(backdrop.darken) }] : [],
+    });
+  }
+
   const songPositions = songIndexes(slides);
   for (const [index, sl] of slides.entries()) {
-    const t = presentationTemplate(sectionTemplates[sl.kind] ?? templateId, backgroundColor);
+    const backdrop = backdrops[index];
+    const base = presentationTemplate(sectionTemplates[sl.kind] ?? templateId, backgroundColor);
+    const t = backdrop ? backdropTemplate(base) : base;
     const found = layoutFor(t, sl);
-    const slide = pres.addSlide();
-    slide.background = { color: t.bg };
+    const masterName = backdrop?.asset.kind === "image" ? masters.get(`${backdrop.asset.id}:${backdrop.darken}`) : undefined;
+    // A slide background would override the master's picture, so only set it when there is no image master.
+    const slide = pres.addSlide(masterName ? { masterName } : undefined);
+    if (!masterName) slide.background = { color: t.bg };
+    if (backdrop?.asset.kind === "video") await addVideoBackdrop(pres, slide, backdrop);
 
     if (found) {
       const { layout } = found;
-      const background = backgroundFor(t, sl, songPositions[index]);
-      slide.background = { color: t.bg };
-      if (t.id !== BLANK_TEMPLATE_ID || sl.backgroundImage) {
+      const artworkBackground = backdrop ? undefined : backgroundFor(t, sl, songPositions[index]);
+      if (!backdrop && (t.id !== BLANK_TEMPLATE_ID || sl.backgroundImage)) {
         const artwork = sl.backgroundImage
           ? await renderPhotoBackground(t, found.name, layout, sl.backgroundImage.data, sl.backgroundImage.sourceUrl)
-          : background
-            ? await renderBackground(t, background)
+          : artworkBackground
+            ? await renderBackground(t, artworkBackground)
             : await renderArt(t, found.name, layout);
         slide.addImage({ data: artwork.slice(5), x: 0, y: 0, w: SW, h: SH });
       }
@@ -107,7 +158,7 @@ export async function exportSlides({ title, date, slides, templateId, sectionTem
       continue;
     }
 
-    slide.background = { color: t.bg };
+    if (!masterName) slide.background = { color: t.bg };
     const isSong = sl.kind === "song";
     const lines = sl.body.split("\n").length;
     const longest = Math.max(0, ...sl.body.split("\n").map((l) => l.length));
@@ -168,5 +219,48 @@ export async function exportSlides({ title, date, slides, templateId, sectionTem
     if (logo) creditSlide.addImage({ data: logo.data.slice(5), ...inch({ x: logo.x, y: logo.y, w: logo.width, h: logo.height }) });
   }
   const safe = (title || "assembly").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "presentation";
-  await pres.writeFile({ fileName: `${safe}${date ? "-" + date : ""}.pptx` });
+  const blob = await deduplicateMedia(await pres.write({ outputType: "arraybuffer" }) as ArrayBuffer);
+  downloadBlob(blob, `${safe}${date ? "-" + date : ""}.pptx`);
+}
+
+// pptxgenjs stores every slide's media separately, so the same video or image is embedded once per slide.
+// Point the duplicate relationships at a single copy and drop the rest to keep the file small.
+async function deduplicateMedia(buffer: ArrayBuffer): Promise<Blob> {
+  const zip = await JSZip.loadAsync(buffer);
+  const mime = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+  if (!globalThis.crypto?.subtle) return new Blob([buffer], { type: mime });
+
+  const canonical = new Map<string, string>();
+  const replaced = new Map<string, string>();
+  for (const name of Object.keys(zip.files).filter((n) => n.startsWith("ppt/media/") && !zip.files[n].dir)) {
+    const bytes = await zip.file(name)!.async("arraybuffer");
+    const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    const first = canonical.get(digest);
+    if (first) replaced.set(name.split("/").pop()!, first.split("/").pop()!);
+    else canonical.set(digest, name);
+  }
+  if (!replaced.size) return new Blob([buffer], { type: mime });
+
+  const rels = Object.keys(zip.files).filter((n) => /^ppt\/(slides|slideLayouts|slideMasters)\/_rels\/.+\.rels$/.test(n));
+  for (const rel of rels) {
+    const xml = await zip.file(rel)!.async("string");
+    const next = xml.replace(/Target="\.\.\/media\/([^"]+)"/g, (match, file: string) => {
+      const target = replaced.get(file);
+      return target ? `Target="../media/${target}"` : match;
+    });
+    if (next !== xml) zip.file(rel, next);
+  }
+  for (const name of Object.keys(zip.files)) {
+    if (name.startsWith("ppt/media/") && replaced.has(name.split("/").pop()!)) zip.remove(name);
+  }
+  return zip.generateAsync({ type: "blob", mimeType: mime, compression: "DEFLATE" });
+}
+
+function downloadBlob(blob: Blob, fileName: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

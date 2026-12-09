@@ -272,6 +272,16 @@ const FEATURED_TEMPLATES: Template[] = [
     fontTitle: "Georgia", fontBody: "Inter", dir: "/featured",
     backgrounds: [{ id: "vigil-light", name: "Vigil Light", src: "vigil-light.svg" }],
   },
+  {
+    id: "mercy-dark", name: "Mercy Dark", bg: "2B1828", fg: "F7EDE9", accent: "E8B4AE",
+    fontTitle: "Georgia", fontBody: "Inter", dir: "/featured",
+    backgrounds: [{ id: "mercy-dark", name: "Mercy Dark", src: "mercy-dark.svg" }],
+  },
+  {
+    id: "mercy-light", name: "Mercy Light", bg: "FBF5F1", fg: "3A2430", accent: "A4505F",
+    fontTitle: "Georgia", fontBody: "Inter", dir: "/featured",
+    backgrounds: [{ id: "mercy-light", name: "Mercy Light", src: "mercy-light.svg" }],
+  },
 ];
 
 const BLANK_TEMPLATE: Template = {

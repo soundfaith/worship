@@ -158,11 +158,13 @@ export interface PlanItem {
   songUid?: string;
 }
 
+export type FeaturedId = "mass" | "rosary" | "divine-mercy";
+
 export interface Assembly {
   id: string;
   title: string;
   plan?: PlanItem[];
-  featured?: "mass" | "rosary";
+  featured?: FeaturedId;
   activity: string;
   date: string;
   theme: string;

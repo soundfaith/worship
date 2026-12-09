@@ -112,7 +112,7 @@ test("Kyrie, Gospel and Preface responses each become their own slide", () => {
   assert.deepEqual(plain(gospel.map((s) => s.body)), plain(plan.find((item) => item.id === "gospel").pages));
   assert.equal(gospel.length, 3);
   const preface = built.filter((s) => s.groupId === "preface");
-  assert.deepEqual(plain(preface.map((s) => s.body)), ["We lift them up to the Lord.", "It is right and just."]);
+  assert.deepEqual(plain(preface.map((s) => s.body)), ["And with your spirit.", "We lift them up to the Lord.", "It is right and just."]);
   const kyrie = featured.massPlan(readings["2026-12-13"], { ...featured.DEFAULT_MASS_OPTIONS, penitential: "kyrie" });
   const kyrieSlides = slides.buildSlides(featured.applyFeaturedDraft(base, { featured: "mass", title: "Mass", activity: "Mass", date: "2026-12-13", plan: kyrie, templateId: "sanctuary" })).filter((s) => s.groupId === "kyrie");
   assert.equal(kyrieSlides.length, 3);
@@ -165,7 +165,17 @@ test("featured assemblies generate plan slides and skip full-text blocks", () =>
 test("featured Mass opens on Songs and Slides, featured Rosary only on Slides", () => {
   assert.deepEqual([...featured.editorStepsFor("mass")], ["Songs", "Slides"]);
   assert.deepEqual([...featured.editorStepsFor("rosary")], ["Slides"]);
+  assert.deepEqual([...featured.editorStepsFor("divine-mercy")], ["Slides"]);
   assert.deepEqual([...featured.editorStepsFor(undefined)], ["Template", "Content", "Songs", "Slides"]);
+});
+
+test("divine mercy chaplet has five decades and ends with Holy God and the closing prayer", () => {
+  const full = featured.divineMercyPlan("full");
+  assert.equal(full.filter((item) => item.id.includes("-eternal-father")).length, 5);
+  assert.deepEqual(plain(full.slice(-2).map((item) => item.id)), ["closing-holy-god", "closing"]);
+  const simplified = featured.divineMercyPlan("simplified");
+  assert.equal(simplified.filter((item) => /^decade-\d$/.test(item.id)).length, 5);
+  assert.ok(simplified.length < full.length);
 });
 
 test("full rosary has five decades of prayers and ends with Hail Holy Queen", () => {

@@ -19,6 +19,7 @@ import { MassConfigDialog } from "@/components/MassConfigDialog";
 const FEATURED: { kind: FeaturedKind; title: string; description: string; art: string }[] = [
   { kind: "mass", title: "This Sunday's Mass", description: "Readings by reference, responses, creed, and hymn slots.", art: "/featured/mass-card.svg" },
   { kind: "rosary", title: "Rosary", description: "Today's mystery or a set of mysteries, full or simplified.", art: "/featured/rosary-card.svg" },
+  { kind: "divine-mercy", title: "Divine Mercy Chaplet", description: "Opening prayer, five decades, and closing, full or simplified.", art: "/featured/divine-mercy-card.svg" },
 ];
 
 export default function Home() {
@@ -35,6 +36,14 @@ export default function Home() {
   const [presenting, setPresenting] = useState<{ assembly: Assembly; slides: Slide[] } | null>(null);
   const [presentationError, setPresentationError] = useState("");
   const presentationRequestRef = useRef(0);
+  const featuredTrack = useRef<HTMLUListElement>(null);
+  const scrollFeatured = (direction: 1 | -1) => {
+    const track = featuredTrack.current;
+    if (!track) return;
+    const card = track.firstElementChild as HTMLElement | null;
+    const step = card ? card.offsetWidth + (parseFloat(getComputedStyle(track).columnGap) || 0) : track.clientWidth;
+    track.scrollBy({ left: direction * step, behavior: "smooth" });
+  };
   const needle = q.trim().toLowerCase();
 
   useEffect(() => {
@@ -137,15 +146,25 @@ export default function Home() {
         </section>
 
         <section className="space-y-6" aria-labelledby="featured-heading">
-          <h2 id="featured-heading" className="eyebrow flex items-center gap-3">
-            <span className="gold-rule" aria-hidden="true" />Featured assemblies
-          </h2>
-          <ul className="grid gap-6 sm:grid-cols-2">
+          <div className="flex items-center justify-between gap-4">
+            <h2 id="featured-heading" className="eyebrow flex items-center gap-3">
+              <span className="gold-rule" aria-hidden="true" />Featured assemblies
+            </h2>
+            <div className="flex gap-1">
+              <button type="button" className="icon-btn" aria-label="Previous featured assembly" onClick={() => scrollFeatured(-1)}>
+                <Icon name="chevron" className="h-5 w-5 rotate-90" />
+              </button>
+              <button type="button" className="icon-btn" aria-label="Next featured assembly" onClick={() => scrollFeatured(1)}>
+                <Icon name="chevron" className="h-5 w-5 -rotate-90" />
+              </button>
+            </div>
+          </div>
+          <ul ref={featuredTrack} className="-my-2 flex snap-x snap-mandatory gap-4 overflow-x-auto py-2 [scrollbar-width:none] sm:gap-6 [&::-webkit-scrollbar]:hidden">
             {FEATURED.map((f) => (
-              <li key={f.kind}>
+              <li key={f.kind} className="w-[82%] shrink-0 snap-start sm:w-[44%]">
                 <button type="button" className="card card-interactive group flex w-full flex-col overflow-hidden text-left" onClick={() => setFeaturedKind(f.kind)}>
                   <span className="relative block aspect-[16/9] w-full overflow-hidden">
-                    <Image src={f.art} alt="" fill unoptimized sizes="(min-width: 640px) 50vw, 100vw" className="object-cover transition-transform duration-700 group-hover:scale-[1.03]" />
+                    <Image src={f.art} alt="" fill unoptimized sizes="(min-width: 640px) 44vw, 82vw" className="object-cover transition-transform duration-700 group-hover:scale-[1.03]" />
                   </span>
                   <span className="block p-6">
                     <span className="block font-display text-2xl leading-tight text-stone-900">{f.title}</span>
@@ -268,8 +287,9 @@ export default function Home() {
           }}
         />
       )}
-      {featuredKind === "rosary" && (
+      {(featuredKind === "rosary" || featuredKind === "divine-mercy") && (
         <FeaturedDialog
+          kind={featuredKind}
           onClose={() => setFeaturedKind(null)}
           onCreate={(draft) => {
             setFeaturedKind(null);

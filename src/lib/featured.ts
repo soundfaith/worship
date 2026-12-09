@@ -1,4 +1,4 @@
-import type { Assembly, LayoutName, PlanItem, Song } from "./types";
+import type { Assembly, FeaturedId, LayoutName, PlanItem, Song } from "./types";
 import massSlides from "../data/mass-slides.json";
 
 export type MassDateChoice = "today" | "sunday" | "custom";
@@ -7,12 +7,13 @@ export type PenitentialChoice = "confiteor" | "kyrie" | "omit";
 export type DeckTheme = "light" | "dark";
 
 // Template ids for each featured deck in light and dark versions.
-const DECK_TEMPLATE_IDS: Record<"mass" | "rosary", Record<DeckTheme, string>> = {
+const DECK_TEMPLATE_IDS: Record<FeaturedId, Record<DeckTheme, string>> = {
   mass: { light: "sanctuary", dark: "sanctuary-dark" },
   rosary: { light: "vigil-light", dark: "vigil" },
+  "divine-mercy": { light: "mercy-light", dark: "mercy-dark" },
 };
 
-export function deckTemplateIds(featured: "mass" | "rosary"): Record<DeckTheme, string> {
+export function deckTemplateIds(featured: FeaturedId): Record<DeckTheme, string> {
   return DECK_TEMPLATE_IDS[featured];
 }
 
@@ -63,7 +64,7 @@ export type RosaryVersion = "full" | "simplified";
 export type MysterySet = Exclude<RosaryChoice, "today">;
 
 export interface FeaturedDraft {
-  featured: "mass" | "rosary";
+  featured: FeaturedId;
   title: string;
   activity: string;
   date: string;
@@ -74,10 +75,10 @@ export interface FeaturedDraft {
 export const EDITOR_STEPS = ["Template", "Content", "Songs", "Slides"] as const;
 export type EditorStep = (typeof EDITOR_STEPS)[number];
 
-// Featured Mass starts at Songs (hymn slots) and Slides; featured Rosary only needs Slides.
-export function editorStepsFor(featured?: "mass" | "rosary"): EditorStep[] {
+// Featured Mass starts at Songs (hymn slots) and Slides; featured Rosary and Divine Mercy only need Slides.
+export function editorStepsFor(featured?: FeaturedId): EditorStep[] {
   if (featured === "mass") return ["Songs", "Slides"];
-  if (featured === "rosary") return ["Slides"];
+  if (featured === "rosary" || featured === "divine-mercy") return ["Slides"];
   return [...EDITOR_STEPS];
 }
 
@@ -250,9 +251,17 @@ const HAIL_HOLY_QUEEN = [
 ].join("\n");
 const ORDINALS = ["First", "Second", "Third", "Fourth", "Fifth"];
 
+// Divine Mercy Chaplet prayers, written out in full here rather than read from the readings dataset.
+const MERCY_OPENING = "You expired, Jesus, but the source of life gushed forth for souls, and the ocean of mercy opened for the whole world. O Fount of Life, unfathomable Divine Mercy, envelop the whole world and pour Yourself out upon us.";
+const ETERNAL_FATHER = "Eternal Father, I offer You the Body and Blood, Soul and Divinity of Your dearly beloved Son, our Lord Jesus Christ, in atonement for our sins and those of the whole world.";
+const SORROWFUL_PASSION = "For the sake of His sorrowful Passion, have mercy on us and on the whole world.";
+const HOLY_GOD = "Holy God, Holy Mighty One, Holy Immortal One, have mercy on us and on the whole world.";
+const MERCY_CLOSING = "Eternal God, in whom mercy is endless and the treasury of compassion inexhaustible, look kindly upon us and increase Your mercy in us, that in difficult moments we may not despair nor become despondent, but with great confidence submit ourselves to Your holy will, which is Love and Mercy itself. Amen.";
+
+const centered = (id: string, title: string, body: string): PlanItem => ({ id, title, body, layout: "centered" as LayoutName });
+
 export function rosaryPlan(set: MysterySet, version: RosaryVersion): PlanItem[] {
   const { name, mysteries } = MYSTERIES[set];
-  const centered = (id: string, title: string, body: string): PlanItem => ({ id, title, body, layout: "centered" as LayoutName });
   const items: PlanItem[] = [];
 
   if (version === "full") {
@@ -280,6 +289,32 @@ export function rosaryPlan(set: MysterySet, version: RosaryVersion): PlanItem[] 
     });
   }
   items.push(centered("closing", "Hail Holy Queen", HAIL_HOLY_QUEEN));
+  return items;
+}
+
+export function divineMercyPlan(version: RosaryVersion): PlanItem[] {
+  const items: PlanItem[] = [
+    centered("sign", "Sign of the Cross", OPENING_SIGN),
+    centered("opening", "Opening Prayer", MERCY_OPENING),
+    centered("opening-our-father", "Our Father", OUR_FATHER),
+    centered("opening-hail-mary", "Hail Mary", HAIL_MARY),
+    centered("creed", "Apostles' Creed", "Recite the Apostles' Creed"),
+  ];
+  for (let i = 0; i < 5; i++) {
+    const n = i + 1;
+    if (version === "full") {
+      items.push(
+        centered(`decade-${n}-eternal-father`, `${ORDINALS[i]} Decade: Eternal Father`, ETERNAL_FATHER),
+        centered(`decade-${n}-mercy`, "For the Sake of His Passion (×10)", SORROWFUL_PASSION),
+      );
+    } else {
+      items.push(centered(`decade-${n}`, `${ORDINALS[i]} Decade`, `${ETERNAL_FATHER}\n\n${SORROWFUL_PASSION} (×10)`));
+    }
+  }
+  items.push(
+    centered("closing-holy-god", "Holy God (×3)", HOLY_GOD),
+    centered("closing", "Closing Prayer", MERCY_CLOSING),
+  );
   return items;
 }
 
@@ -326,7 +361,19 @@ export async function massDraft(options: MassOptions, customDate: string, now = 
   };
 }
 
-export async function rosaryDraft(choice: RosaryChoice, version: RosaryVersion, theme: DeckTheme = "dark", now = new Date()): Promise<FeaturedDraft> {
+export function divineMercyDraft(version: RosaryVersion, theme: DeckTheme = "dark", now = new Date()): FeaturedDraft {
+  return {
+    featured: "divine-mercy",
+    title: "Divine Mercy Chaplet",
+    activity: `Divine Mercy · ${version === "full" ? "Full" : "Simplified"}`,
+    date: todayIso(now),
+    plan: divineMercyPlan(version),
+    templateId: DECK_TEMPLATE_IDS["divine-mercy"][theme],
+  };
+}
+
+export async function rosaryDraft(
+choice: RosaryChoice, version: RosaryVersion, theme: DeckTheme = "dark", now = new Date()): Promise<FeaturedDraft> {
   const date = todayIso(now);
   let set: MysterySet;
   if (choice === "today") {

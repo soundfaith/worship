@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { rosaryDraft, type DeckTheme, type FeaturedDraft, type RosaryChoice, type RosaryVersion } from "@/lib/featured";
+import { divineMercyDraft, rosaryDraft, type DeckTheme, type FeaturedDraft, type RosaryChoice, type RosaryVersion } from "@/lib/featured";
+import type { FeaturedId } from "@/lib/types";
 import { useLocalStore } from "@/lib/store";
 import { Modal } from "@/components/Modal";
 
-export type FeaturedKind = "mass" | "rosary";
+export type FeaturedKind = FeaturedId;
 
 const ROSARY_OPTIONS: { value: RosaryChoice; title: string }[] = [
   { value: "today", title: "Today's Mystery" },
@@ -27,13 +28,16 @@ const THEME_OPTIONS: { value: DeckTheme; title: string; detail: string }[] = [
 
 const OPTION_CLASS = "flex cursor-pointer items-center gap-3 py-1.5 text-stone-800";
 
-export function FeaturedDialog({ onClose, onCreate }: {
+// Rosary and Divine Mercy Chaplet share this dialog; the chaplet has no mystery set.
+export function FeaturedDialog({ kind, onClose, onCreate }: {
+  kind: Exclude<FeaturedKind, "mass">;
   onClose: () => void;
   onCreate: (draft: FeaturedDraft) => void;
 }) {
+  const isRosary = kind === "rosary";
   const [rosaryChoice, setRosaryChoice] = useState<RosaryChoice>("today");
   const [version, setVersion] = useState<RosaryVersion>("full");
-  const [theme, setTheme] = useLocalStore<DeckTheme>("worship.rosaryTheme", "dark");
+  const [theme, setTheme] = useLocalStore<DeckTheme>(isRosary ? "worship.rosaryTheme" : "worship.mercyTheme", "dark");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -41,7 +45,7 @@ export function FeaturedDialog({ onClose, onCreate }: {
     setBusy(true);
     setError("");
     try {
-      const draft = await rosaryDraft(rosaryChoice, version, theme);
+      const draft = isRosary ? await rosaryDraft(rosaryChoice, version, theme) : divineMercyDraft(version, theme);
       onCreate(draft);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not generate this assembly.");
@@ -51,27 +55,29 @@ export function FeaturedDialog({ onClose, onCreate }: {
 
   return (
     <Modal labelledBy="featured-title" describedBy="featured-description" onClose={onClose} className="featured-modal">
-      <h2 id="featured-title" className="display text-3xl text-stone-900">Rosary</h2>
+      <h2 id="featured-title" className="display text-3xl text-stone-900">{isRosary ? "Rosary" : "Divine Mercy Chaplet"}</h2>
       <p id="featured-description" className="mt-2 text-sm leading-relaxed text-stone-600">
-        Choose a mystery set and how much of the prayer to include.
+        {isRosary ? "Choose a mystery set and how much of the prayer to include." : "Choose how much of the chaplet to include."}
       </p>
 
-      <fieldset className="mt-5 space-y-2" disabled={busy}>
-        <legend className="sr-only">Mystery set</legend>
-        {ROSARY_OPTIONS.map((option, i) => (
-          <label key={option.value} className={OPTION_CLASS}>
-            <input
-              type="radio"
-              name="rosary-choice"
-              className="size-4 accent-[var(--accent)]"
-              checked={rosaryChoice === option.value}
-              onChange={() => setRosaryChoice(option.value)}
-              data-initial-focus={i === 0 ? true : undefined}
-            />
-            <span className="flex-1">{option.title}</span>
-          </label>
-        ))}
-      </fieldset>
+      {isRosary && (
+        <fieldset className="mt-5 space-y-2" disabled={busy}>
+          <legend className="sr-only">Mystery set</legend>
+          {ROSARY_OPTIONS.map((option, i) => (
+            <label key={option.value} className={OPTION_CLASS}>
+              <input
+                type="radio"
+                name="rosary-choice"
+                className="size-4 accent-[var(--accent)]"
+                checked={rosaryChoice === option.value}
+                onChange={() => setRosaryChoice(option.value)}
+                data-initial-focus={i === 0 ? true : undefined}
+              />
+              <span className="flex-1">{option.title}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
       <fieldset className="mt-5 space-y-2" disabled={busy}>
         <legend className="eyebrow mb-2">Version</legend>
         {VERSION_OPTIONS.map((option) => (

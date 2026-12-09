@@ -1,12 +1,26 @@
-import type { Assembly, LayoutName, PlanItem } from "./types";
+import type { Assembly, LayoutName, PlanItem, Song } from "./types";
+import massSlides from "../data/mass-slides.json";
 
 export type MassDateChoice = "today" | "sunday" | "custom";
 export type CreedChoice = "nicene" | "apostles";
+export type PenitentialChoice = "confiteor" | "kyrie" | "omit";
+export type DeckTheme = "light" | "dark";
+
+// Template ids for each featured deck in light and dark versions.
+const DECK_TEMPLATE_IDS: Record<"mass" | "rosary", Record<DeckTheme, string>> = {
+  mass: { light: "sanctuary", dark: "sanctuary-dark" },
+  rosary: { light: "vigil-light", dark: "vigil" },
+};
+
+export function deckTemplateIds(featured: "mass" | "rosary"): Record<DeckTheme, string> {
+  return DECK_TEMPLATE_IDS[featured];
+}
 
 export interface MassOptions {
   date: MassDateChoice;
   creed: CreedChoice;
-  kyrie: boolean;
+  theme: DeckTheme;
+  penitential: PenitentialChoice;
   gloria: boolean;
   faithful: boolean;
   offertory: boolean;
@@ -17,23 +31,54 @@ export interface MassOptions {
 export const DEFAULT_MASS_OPTIONS: MassOptions = {
   date: "sunday",
   creed: "nicene",
-  kyrie: true,
+  theme: "light",
+  penitential: "confiteor",
   gloria: true,
   faithful: true,
   offertory: true,
   communion: true,
   concluding: true,
 };
+
+// Each hymn slot in the Mass plan. `tag` is the gallery tag that suggests songs for the slot.
+export const HYMN_SLOTS = [
+  { id: "entrance", label: "Entrance Hymn", tag: "entrance" },
+  { id: "offertory-hymn", label: "Offertory Hymn", tag: "offertory" },
+  { id: "communion-hymn", label: "Communion Hymn", tag: "communion" },
+  { id: "recessional", label: "Recessional Hymn", tag: "recessional" },
+] as const;
+export type HymnSlot = (typeof HYMN_SLOTS)[number];
+// Links a song to a hymn slot (or clears the slot when `song` is null) and returns the assembly patch.
+export function assignHymn(a: Assembly, slotId: string, song: Song | null, songUid: string): Partial<Assembly> {
+  const plan = a.plan ?? [];
+  const previous = plan.find((item) => item.id === slotId)?.songUid;
+  const songs = a.songs.filter((selected) => selected.uid !== previous);
+  return {
+    plan: plan.map((item) => (item.id === slotId ? { ...item, songUid: song ? songUid : undefined } : item)),
+    songs: song ? [...songs, { uid: songUid, songId: song.id, title: song.title, slides: song.slides }] : songs,
+  };
+}
 export type RosaryChoice = "today" | "joyful" | "sorrowful" | "glorious" | "luminous";
 export type RosaryVersion = "full" | "simplified";
 export type MysterySet = Exclude<RosaryChoice, "today">;
 
 export interface FeaturedDraft {
+  featured: "mass" | "rosary";
   title: string;
   activity: string;
   date: string;
   plan: PlanItem[];
   templateId: string;
+}
+
+export const EDITOR_STEPS = ["Template", "Content", "Songs", "Slides"] as const;
+export type EditorStep = (typeof EDITOR_STEPS)[number];
+
+// Featured Mass starts at Songs (hymn slots) and Slides; featured Rosary only needs Slides.
+export function editorStepsFor(featured?: "mass" | "rosary"): EditorStep[] {
+  if (featured === "mass") return ["Songs", "Slides"];
+  if (featured === "rosary") return ["Slides"];
+  return [...EDITOR_STEPS];
 }
 
 interface ReadingRef {
@@ -108,44 +153,23 @@ const populate = (what: string) => `Populate the ${what} from the Lectionary.`;
 const refOf = (r?: ReadingRef) => r?.reference || "Reference not listed";
 const item = (id: string, title: string, body: string): PlanItem => ({ id, title, body, layout: "centered" as LayoutName });
 const hymn = (id: string, title: string) => item(id, title, "Add hymn");
+// A plan item whose slides are the given pages. Each page is one slide.
+const paged = (id: string, title: string, pages: string[]): PlanItem => ({ ...item(id, title, pages.join("\n\n")), pages });
 
 const OPENING_SIGN = "In the name of the Father, and of the Son, and of the Holy Spirit. Amen.";
-const OUR_FATHER = [
-  "Our Father, who art in heaven, hallowed be thy name;",
-  "thy kingdom come; thy will be done on earth as it is in heaven.",
-  "Give us this day our daily bread; and forgive us our trespasses",
-  "as we forgive those who trespass against us;",
-  "and lead us not into temptation, but deliver us from evil. Amen.",
-].join("\n");
+// Our Father lives in mass-slides.json so its slide breaks can be edited there.
+const OUR_FATHER = massSlides["lords-prayer"].join("\n");
 
-const LORD_HAVE_MERCY = "Lord, have mercy.\nChrist, have mercy.\nLord, have mercy.";
-const GLORIA = [
-  "Glory to God in the highest, and on earth peace to people of good will.",
-  "We praise you, we bless you, we adore you, we glorify you, we give you thanks for your great glory, Lord God, heavenly King, almighty God and Father.",
-  "Lord Jesus Christ, Only Begotten Son, Lord God, Lamb of God, Son of the Father, you take away the sins of the world, have mercy on us; you take away the sins of the world, receive our prayer; you are seated at the right hand of the Father, have mercy on us.",
-  "For you alone are the Holy One, you alone are the Lord, you alone are the Most High, Jesus Christ, with the Holy Spirit, in the glory of God the Father. Amen.",
-].join("\n\n");
-const NICENE_CREED = [
-  "I believe in one God, the Father almighty, maker of heaven and earth, of all that is seen and unseen.",
-  "I believe in one Lord, Jesus Christ, the only Son of God, eternally begotten of the Father, God from God, Light from Light, true God from true God, begotten, not made, one in Being with the Father. Through him all things were made. For us men and for our salvation he came down from heaven, and by the power of the Holy Spirit was incarnate of the Virgin Mary, and became man.",
-  "For our sake he was crucified under Pontius Pilate, he suffered death and was buried, and rose again on the third day in accordance with the Scriptures. He ascended into heaven and is seated at the right hand of the Father. He will come again in glory to judge the living and the dead, and his kingdom will have no end.",
-  "I believe in the Holy Spirit, the Lord, the giver of life, who proceeds from the Father and the Son, who with the Father and the Son is adored and glorified, who has spoken through the Prophets. I believe in one, holy, catholic and apostolic Church. I confess one Baptism for the forgiveness of sins and I look forward to the resurrection of the dead and the life of the world to come. Amen.",
-].join("\n\n");
-const APOSTLES_CREED = [
-  "I believe in God, the Father almighty, Creator of heaven and earth,",
-  "and in Jesus Christ, his only Son, our Lord, who was conceived by the Holy Spirit, born of the Virgin Mary, suffered under Pontius Pilate, was crucified, died, and was buried; he descended to the dead. On the third day he rose again; he ascended into heaven, and is seated at the right hand of the Father. He will come again to judge the living and the dead.",
-  "I believe in the Holy Spirit, the holy catholic Church, the communion of saints, the forgiveness of sins, the resurrection of the body, and life everlasting. Amen.",
-].join("\n\n");
-const CREEDS: Record<CreedChoice, { title: string; body: string }> = {
-  nicene: { title: "Nicene Creed", body: NICENE_CREED },
-  apostles: { title: "Apostles' Creed", body: APOSTLES_CREED },
+const KYRIE_RESPONSES = ["Lord, have mercy.", "Christ, have mercy.", "Lord, have mercy."];
+const CREEDS: Record<CreedChoice, { title: string; pages: string[] }> = {
+  nicene: { title: "Nicene Creed", pages: massSlides["creed-nicene"] },
+  apostles: { title: "Apostles' Creed", pages: massSlides["creed-apostles"] },
 };
-const OFFERTORY_PRAYER = "Pray, brethren, that my sacrifice and yours may be acceptable to God, the almighty Father.\n\nMay the Lord accept the sacrifice at your hands for the praise and glory of his name, for our good and the good of all his Church.";
-const PREFACE = "Lift up your hearts.\nWe lift them up to the Lord.\nLet us give thanks to the Lord our God.\nIt is right and just.";
+const OFFERTORY_RESPONSE = "May the Lord accept the sacrifice at your hands for the praise and glory of his name, for our good and the good of all his Church.";
+const PREFACE_RESPONSES = ["And with your spirit.","We lift them up to the Lord.", "It is right and just."];
 const SANCTUS = "Holy, Holy, Holy Lord God of hosts.\nHeaven and earth are full of your glory.\nHosanna in the highest.\nBlessed is he who comes in the name of the Lord.\nHosanna in the highest.";
 const MEMORIAL_ACCLAMATION = "Christ has died, Christ is risen, Christ will come again.";
 const LAMB_OF_GOD = "Lamb of God, you take away the sins of the world, have mercy on us.\nLamb of God, you take away the sins of the world, have mercy on us.\nLamb of God, you take away the sins of the world, grant us peace.";
-const BEHOLD = "Behold the Lamb of God, behold him who takes away the sins of the world.\nBlessed are those called to the supper of the Lamb.";
 const NOT_WORTHY = "Lord, I am not worthy that you should enter under my roof.\nBut only say the word and my soul shall be healed.";
 
 // Gloria is omitted on Sundays of Advent and Lent. Solemnities and feasts on weekdays are not detected from the dataset.
@@ -161,10 +185,11 @@ export function massPlan(entry: ReadingsEntry, options: MassOptions): PlanItem[]
   const items: PlanItem[] = [
     item("celebration", "Celebration", `${populate("celebration title")}\nLiturgical season: ${season}`),
     hymn("entrance", "Entrance Hymn"),
-    item("greeting", "Greeting", "The Lord be with you.\nAnd with your spirit."),
+    item("greeting", "Greeting", "And with your spirit."),
   ];
-  if (options.kyrie) items.push(item("kyrie", "Kyrie", LORD_HAVE_MERCY));
-  if (options.gloria && gloriaApplies(entry.date, season)) items.push(item("gloria", "Gloria", GLORIA));
+  if (options.penitential === "confiteor") items.push(paged("penitential", "Penitential Act", massSlides.confiteor));
+  if (options.penitential === "kyrie") items.push(paged("kyrie", "Kyrie", KYRIE_RESPONSES));
+  if (options.gloria && gloriaApplies(entry.date, season)) items.push(paged("gloria", "Gloria", massSlides.gloria));
   items.push(
     item("first-reading", "First Reading", `${refOf(readings.firstReading)}\n\nThanks be to God.`),
     item("psalm", "Responsorial Psalm", `${refOf(readings.psalm)}\n\nR. ${populate("refrain")}`),
@@ -173,39 +198,37 @@ export function massPlan(entry: ReadingsEntry, options: MassOptions): PlanItem[]
     items.push(item("second-reading", "Second Reading", `${refOf(readings.secondReading)}\n\nThanks be to God.`));
   }
   items.push(
-    item(
-      "gospel-acclamation",
-      "Gospel Acclamation",
-      `${lent ? "Praise to you, Lord Jesus Christ, King of endless glory." : "Alleluia, alleluia."}\n\n${populate("acclamation verse")}`,
-    ),
-    item("gospel", "Gospel", `Glory to you, O Lord.\n\n${refOf(readings.gospel)}\n\nPraise to you, Lord Jesus Christ.`),
-    item("creed", CREEDS[options.creed].title, CREEDS[options.creed].body),
+    paged("gospel-acclamation", "Gospel Acclamation", [
+      lent ? "Praise to you, Lord Jesus Christ, King of endless glory." : "Alleluia, alleluia.",
+      populate("acclamation verse"),
+    ]),
+    paged("gospel", "Gospel", ["Glory to you, O Lord.", refOf(readings.gospel), "Praise to you, Lord Jesus Christ."]),
+    paged("creed", CREEDS[options.creed].title, CREEDS[options.creed].pages),
   );
   if (options.faithful) {
     items.push(item("faithful", "Prayer of the Faithful", "Lord, hear our prayer.\n\nAdd the parish intentions."));
   }
   if (options.offertory) {
-    items.push(hymn("offertory-hymn", "Offertory Hymn"), item("offertory", "Offertory", OFFERTORY_PRAYER));
+    items.push(hymn("offertory-hymn", "Offertory Hymn"), item("offertory", "Offertory", OFFERTORY_RESPONSE));
   }
   items.push(
-    item("preface", "Preface Dialogue", PREFACE),
+    paged("preface", "Preface Dialogue", PREFACE_RESPONSES),
     item("sanctus", "Holy, Holy, Holy", SANCTUS),
     item("memorial-acclamation", "Memorial Acclamation", MEMORIAL_ACCLAMATION),
     item("great-amen", "Great Amen", "Amen."),
   );
   if (options.communion) {
     items.push(
-      item("lords-prayer", "The Lord's Prayer", OUR_FATHER),
+      paged("lords-prayer", "The Lord's Prayer", massSlides["lords-prayer"]),
       item("lamb-of-god", "Lamb of God", LAMB_OF_GOD),
-      item("behold", "Behold the Lamb of God", BEHOLD),
       item("not-worthy", "Lord, I Am Not Worthy", NOT_WORTHY),
       hymn("communion-hymn", "Communion Hymn"),
     );
   }
   if (options.concluding) {
     items.push(
-      item("blessing", "Blessing", "May almighty God bless you, the Father, and the Son, and the Holy Spirit.\n\nAmen."),
-      item("dismissal", "Dismissal", "Go forth, the Mass is ended.\n\nThanks be to God."),
+      item("blessing", "Blessing", "Amen."),
+      item("dismissal", "Dismissal", "Thanks be to God."),
       hymn("recessional", "Recessional Hymn"),
     );
   }
@@ -267,6 +290,7 @@ export function applyFeaturedDraft(a: Assembly, draft: FeaturedDraft): Assembly 
     title: draft.title,
     activity: draft.activity,
     date: draft.date,
+    featured: draft.featured,
     plan: draft.plan,
     templateId: draft.templateId,
     includeTheme: false,
@@ -293,15 +317,16 @@ export async function massDraft(options: MassOptions, customDate: string, now = 
   const entry = (await loadReadings()).entries[date];
   if (!entry) throw new Error(`No Mass readings are listed for ${date}.`);
   return {
+    featured: "mass",
     title: "Mass of the Day",
     activity: `Mass · ${entry.season}`,
     date,
     plan: massPlan(entry, options),
-    templateId: "sanctuary",
+    templateId: DECK_TEMPLATE_IDS.mass[options.theme],
   };
 }
 
-export async function rosaryDraft(choice: RosaryChoice, version: RosaryVersion, now = new Date()): Promise<FeaturedDraft> {
+export async function rosaryDraft(choice: RosaryChoice, version: RosaryVersion, theme: DeckTheme = "dark", now = new Date()): Promise<FeaturedDraft> {
   const date = todayIso(now);
   let set: MysterySet;
   if (choice === "today") {
@@ -311,10 +336,11 @@ export async function rosaryDraft(choice: RosaryChoice, version: RosaryVersion, 
     set = choice;
   }
   return {
+    featured: "rosary",
     title: `Rosary · ${MYSTERIES[set].name}`,
     activity: `Rosary · ${version === "full" ? "Full" : "Simplified"}`,
     date,
     plan: rosaryPlan(set, version),
-    templateId: "vigil",
+    templateId: DECK_TEMPLATE_IDS.rosary[theme],
   };
 }

@@ -38,9 +38,9 @@ export function useSongs() {
 }
 
 // Title matches first, then lyrics matches. Empty query returns the full index.
-export function useSongSearch(q: string) {
+export function useSongSearch(q: string, initialFilters: SongFilters = DEFAULT_SONG_FILTERS) {
   const { index, custom, ...rest } = useSongs();
-  const [filters, setFilters] = useState<SongFilters>(DEFAULT_SONG_FILTERS);
+  const [filters, setFilters] = useState<SongFilters>(initialFilters);
   const query = q.trim();
   const params = songFilterParams(filters);
   params.set("q", query);

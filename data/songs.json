@@ -1,6 +1,304 @@
 {
   "songs": [
     {
+      "id": "gather-us-in",
+      "title": "GATHER US IN",
+      "slides": [],
+      "section": "main",
+      "sourceSlides": [],
+      "language": "english",
+      "tempo": "medium",
+      "energy": 2,
+      "tags": ["entrance", "community", "worship"]
+    },
+    {
+      "id": "all-are-welcome",
+      "title": "ALL ARE WELCOME",
+      "slides": [],
+      "section": "main",
+      "sourceSlides": [],
+      "language": "english",
+      "tempo": "medium",
+      "energy": 3,
+      "tags": ["entrance", "community"]
+    },
+    {
+      "id": "holy-god-we-praise-thy-name",
+      "title": "HOLY GOD, WE PRAISE THY NAME",
+      "slides": [],
+      "section": "main",
+      "sourceSlides": [],
+      "language": "english",
+      "tempo": "medium",
+      "energy": 3,
+      "tags": ["entrance", "praise", "worship"]
+    },
+    {
+      "id": "sing-to-the-mountains",
+      "title": "SING TO THE MOUNTAINS",
+      "slides": [],
+      "section": "main",
+      "sourceSlides": [],
+      "language": "english",
+      "tempo": "fast",
+      "energy": 4,
+      "tags": ["entrance", "praise", "joy"]
+    },
+    {
+      "id": "praise-to-the-lord-the-almighty",
+      "title": "PRAISE TO THE LORD, THE ALMIGHTY",
+      "slides": [],
+      "section": "main",
+      "sourceSlides": [],
+      "language": "english",
+      "tempo": "medium",
+      "energy": 3,
+      "tags": ["entrance", "praise", "worship"]
+    },
+    {
+      "id": "alleluia-sing-to-jesus",
+      "title": "ALLELUIA! SING TO JESUS",
+      "slides": [],
+      "section": "main",
+      "sourceSlides": [],
+      "language": "english",
+      "tempo": "medium",
+      "energy": 3,
+      "tags": ["entrance", "praise", "jesus"]
+    },
+    {
+      "id": "joyful-joyful-we-adore-thee",
+      "title": "JOYFUL, JOYFUL, WE ADORE THEE",
+      "slides": [],
+      "section": "main",
+      "sourceSlides": [],
+      "language": "english",
+      "tempo": "fast",
+      "energy": 4,
+      "tags": ["entrance", "praise", "joy"]
+    },
+    {
+      "id": "we-come-to-your-feast",
+      "title": "WE COME TO YOUR FEAST",
+      "slides": [],
+      "section": "main",
+      "sourceSlides": [],
+      "language": "english",
+      "tempo": "slow",
+      "energy": 2,
+      "tags": ["offertory", "eucharist", "communion"]
+    },
+    {
+      "id": "gifts-of-finest-wheat",
+      "title": "GIFTS OF FINEST WHEAT",
+      "slides": [],
+      "section": "main",
+      "sourceSlides": [],
+      "language": "english",
+      "tempo": "slow",
+      "energy": 2,
+      "tags": ["offertory", "communion", "eucharist"]
+    },
+    {
+      "id": "we-remember",
+      "title": "WE REMEMBER",
+      "slides": [],
+      "section": "main",
+      "sourceSlides": [],
+      "language": "english",
+      "tempo": "slow",
+      "energy": 2,
+      "tags": ["offertory", "eucharist", "memorial"]
+    },
+    {
+      "id": "lord-accept-the-gifts-we-offer",
+      "title": "LORD, ACCEPT THE GIFTS WE OFFER",
+      "slides": [],
+      "section": "main",
+      "sourceSlides": [],
+      "language": "english",
+      "tempo": "slow",
+      "energy": 2,
+      "tags": ["offertory", "eucharist", "worship"]
+    },
+    {
+      "id": "one-bread-one-body",
+      "title": "ONE BREAD, ONE BODY",
+      "slides": [],
+      "section": "main",
+      "sourceSlides": [],
+      "language": "english",
+      "tempo": "slow",
+      "energy": 2,
+      "tags": ["communion", "eucharist", "community"]
+    },
+    {
+      "id": "eat-this-bread",
+      "title": "EAT THIS BREAD",
+      "slides": [],
+      "section": "main",
+      "sourceSlides": [],
+      "language": "english",
+      "tempo": "slow",
+      "energy": 2,
+      "tags": ["communion", "eucharist", "jesus"]
+    },
+    {
+      "id": "panis-angelicus",
+      "title": "PANIS ANGELICUS",
+      "slides": [
+        "Panis angelicus fit panis hominum;\nDat panis caelicus figuris terminum:\nO res mirabilis! manducat Dominum\nPauper, servus et humilis."
+      ],
+      "section": "main",
+      "sourceSlides": [],
+      "language": "latin",
+      "tempo": "slow",
+      "energy": 1,
+      "tags": ["communion", "eucharist", "adoration"]
+    },
+    {
+      "id": "soul-of-my-savior",
+      "title": "SOUL OF MY SAVIOR",
+      "slides": [],
+      "section": "main",
+      "sourceSlides": [],
+      "language": "english",
+      "tempo": "slow",
+      "energy": 1,
+      "tags": ["communion", "eucharist", "adoration"]
+    },
+    {
+      "id": "go-make-of-all-disciples",
+      "title": "GO MAKE OF ALL DISCIPLES",
+      "slides": [],
+      "section": "main",
+      "sourceSlides": [],
+      "language": "english",
+      "tempo": "fast",
+      "energy": 4,
+      "tags": ["recessional", "mission", "discipleship"]
+    },
+    {
+      "id": "sent-forth-by-gods-blessing",
+      "title": "SENT FORTH BY GOD'S BLESSING",
+      "slides": [],
+      "section": "main",
+      "sourceSlides": [],
+      "language": "english",
+      "tempo": "fast",
+      "energy": 4,
+      "tags": ["recessional", "mission", "blessing"]
+    },
+    {
+      "id": "sing-with-all-the-saints-in-glory",
+      "title": "SING WITH ALL THE SAINTS IN GLORY",
+      "slides": [],
+      "section": "main",
+      "sourceSlides": [],
+      "language": "english",
+      "tempo": "fast",
+      "energy": 4,
+      "tags": ["recessional", "praise", "saints"]
+    },
+    {
+      "id": "hail-holy-queen-enthroned-above",
+      "title": "HAIL HOLY QUEEN ENTHRONED ABOVE",
+      "slides": [],
+      "section": "main",
+      "sourceSlides": [],
+      "language": "english",
+      "tempo": "slow",
+      "energy": 2,
+      "tags": ["mary", "marian", "rosary"]
+    },
+    {
+      "id": "immaculate-mary",
+      "title": "IMMACULATE MARY",
+      "slides": [],
+      "section": "main",
+      "sourceSlides": [],
+      "language": "english",
+      "tempo": "medium",
+      "energy": 2,
+      "tags": ["mary", "marian", "rosary"]
+    },
+    {
+      "id": "ave-maria",
+      "title": "AVE MARIA",
+      "slides": [
+        "Ave Maria, gratia plena, Dominus tecum;\nbenedicta tu in mulieribus,\net benedictus fructus ventris tui, Iesus.\nSancta Maria, Mater Dei,\nora pro nobis peccatoribus,\nnunc et in hora mortis nostrae. Amen."
+      ],
+      "section": "main",
+      "sourceSlides": [],
+      "language": "latin",
+      "tempo": "slow",
+      "energy": 1,
+      "tags": ["mary", "marian", "rosary"]
+    },
+    {
+      "id": "salve-regina",
+      "title": "SALVE REGINA",
+      "slides": [
+        "Salve, Regina, mater misericordiae;\nvita, dulcedo et spes nostra, salve.\nAd te clamamus, exsules filii Hevae.\nAd te suspiramus, gementes et flentes\nin hac lacrimarum valle.\nEia ergo, advocata nostra,\nillos tuos misericordes oculos\nad nos converte."
+      ],
+      "section": "main",
+      "sourceSlides": [],
+      "language": "latin",
+      "tempo": "slow",
+      "energy": 1,
+      "tags": ["mary", "marian", "rosary"]
+    },
+    {
+      "id": "daily-daily-sing-to-mary",
+      "title": "DAILY, DAILY SING TO MARY",
+      "slides": [],
+      "section": "main",
+      "sourceSlides": [],
+      "language": "english",
+      "tempo": "medium",
+      "energy": 3,
+      "tags": ["mary", "marian", "rosary"]
+    },
+    {
+      "id": "tantum-ergo",
+      "title": "TANTUM ERGO",
+      "slides": [
+        "Tantum ergo Sacramentum\nVeneremur cernui:\nEt antiquum documentum\nNovo cedat ritui:\nPraestet fides supplementum\nSensuum defectui."
+      ],
+      "section": "main",
+      "sourceSlides": [],
+      "language": "latin",
+      "tempo": "slow",
+      "energy": 1,
+      "tags": ["adoration", "eucharist", "benediction"]
+    },
+    {
+      "id": "o-salutaris-hostia",
+      "title": "O SALUTARIS HOSTIA",
+      "slides": [
+        "O salutaris Hostia,\nQuae caeli pandis ostium:\nBella premunt hostilia,\nDa robur, fer auxilium."
+      ],
+      "section": "main",
+      "sourceSlides": [],
+      "language": "latin",
+      "tempo": "slow",
+      "energy": 1,
+      "tags": ["adoration", "eucharist", "benediction"]
+    },
+    {
+      "id": "adoro-te-devote",
+      "title": "ADORO TE DEVOTE",
+      "slides": [
+        "Adoro te devote, latens Deitas,\nquae sub his figuris vere latitas:\ntibi se cor meum totum subiicit,\nquia te contemplans totum deficit."
+      ],
+      "section": "main",
+      "sourceSlides": [],
+      "language": "latin",
+      "tempo": "slow",
+      "energy": 1,
+      "tags": ["adoration", "eucharist", "eucharistic"]
+    },
+    {
       "id": "a-new-commandment",
       "title": "A NEW COMMANDMENT",
       "slides": [
@@ -1993,7 +2291,8 @@
       "tags": [
         "kingship",
         "adoration",
-        "majesty"
+        "majesty",
+        "recessional"
       ]
     },
     {
@@ -3223,7 +3522,8 @@
         "calling",
         "mission",
         "service",
-        "obedience"
+        "obedience",
+        "entrance"
       ]
     },
     {
@@ -4872,7 +5172,8 @@
       "tags": [
         "cross",
         "salvation",
-        "discipleship"
+        "discipleship",
+        "recessional"
       ]
     },
     {

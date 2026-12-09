@@ -151,13 +151,18 @@ export interface PlanItem {
   id: string;
   title: string;
   body: string;
+  // Optional explicit slide breaks: each page is one slide (long pages still split to fit).
+  pages?: string[];
   layout: LayoutName;
+  // A hymn slot linked to a song in Assembly.songs; its lyrics are shown at this point in the deck.
+  songUid?: string;
 }
 
 export interface Assembly {
   id: string;
   title: string;
   plan?: PlanItem[];
+  featured?: "mass" | "rosary";
   activity: string;
   date: string;
   theme: string;

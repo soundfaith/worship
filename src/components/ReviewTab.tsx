@@ -7,6 +7,7 @@ import { GOSPEL_MIN_SIZE, isReadingSlide, readingFits } from "@/lib/layout";
 import { groupRange, moveBlock, moveSlideRange, slideGroupKey, snapToGroupEdge } from "@/lib/slide-groups";
 import { uid } from "@/lib/store";
 import { backgroundFor, FONTS, LAYOUT_OPTIONS, layoutFor, layoutNameFor, presentationTemplate, songIndexes, TEMPLATES } from "@/lib/templates";
+import { deckTemplateIds } from "@/lib/featured";
 import type { BackdropSetting, BackgroundAsset, ImageProvider, LayoutName, PhotoSearchResult, Rect, Slide, SlidePicture, SlideVideo, Template } from "@/lib/types";
 import { DEFAULT_DARKEN, slideBackdrop } from "@/lib/backdrop";
 import { BackdropOptions, BackdropThumb } from "./BackdropThumb";
@@ -317,6 +318,7 @@ export function ReviewTab({ a, update, exportError, presentationError, presentRe
   const activeTemplate = slide ? tpl(slide) : undefined;
   const hasBackgrounds = Boolean(activeTemplate?.backgrounds && activeTemplate.backgrounds.length > 0);
   const library = a.backgrounds ?? [];
+  const featuredThemes = a.featured ? deckTemplateIds(a.featured) : undefined;
   const hasBackgroundPanel = hasBackgrounds || library.length > 0;
   const activePanel = editPanel === "background" && !hasBackgroundPanel ? "text" : editPanel;
   const resolvedBackdrop = slide ? slideBackdrop(a, slide) : undefined;
@@ -737,7 +739,7 @@ export function ReviewTab({ a, update, exportError, presentationError, presentRe
             </div>
             </div>
             <div hidden={activePanel !== "layout"} className="space-y-4">
-            {!!currentTemplate.layouts && (
+            {(!!currentTemplate.layouts || !!currentTemplate.backgrounds?.length) && (
               <section className="space-y-3" aria-label="Content layouts">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div><h3 className="display text-2xl">Content layout</h3><p className="text-sm text-stone-500">Choose how text and images are arranged.</p></div>
@@ -801,6 +803,23 @@ export function ReviewTab({ a, update, exportError, presentationError, presentRe
                   </div>
                   <button className="btn btn-ghost" onClick={() => patch({ background: undefined })}>Use automatic</button>
                 </div>
+                {featuredThemes && (
+                  <div className="grid grid-cols-2 gap-3" role="group" aria-label="Deck theme">
+                    {(["light", "dark"] as const).map((theme) => {
+                      const id = featuredThemes[theme];
+                      const template = TEMPLATES.find((t) => t.id === id);
+                      const selected = a.templateId === id;
+                      return (
+                        <button key={theme} type="button" aria-pressed={selected} onClick={() => update({ templateId: id })} className={`min-w-0 rounded-xl p-1 text-left ${selected ? "ring-2 ring-accent" : "ring-1 ring-stone-200 hover:ring-accent"}`}>
+                          <span className="relative block aspect-video overflow-hidden rounded-lg">
+                            {template?.backgrounds?.[0] && <Image src={`${template.dir}/${template.backgrounds[0].src}`} alt="" fill sizes={GALLERY_IMAGE_SIZES} className="object-cover" />}
+                          </span>
+                          <span className="block p-1 text-sm font-medium text-stone-700">{theme === "light" ? "Light" : "Dark"} deck</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
                 <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3">
                   {currentTemplate.backgrounds?.map((background) => (
                     <button key={background.id} type="button" aria-label={`Use ${background.name} background`} aria-pressed={currentBackground?.id === background.id} onClick={() => patch({ background: { templateId: currentTemplate.id, id: background.id } })} className={`min-w-0 h-full rounded-xl p-1 text-left ${currentBackground?.id === background.id ? "ring-2 ring-accent" : "ring-1 ring-stone-200 hover:ring-accent"}`}>

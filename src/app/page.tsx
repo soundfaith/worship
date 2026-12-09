@@ -17,8 +17,8 @@ import { FeaturedDialog, type FeaturedKind } from "@/components/FeaturedDialog";
 import { MassConfigDialog } from "@/components/MassConfigDialog";
 
 const FEATURED: { kind: FeaturedKind; title: string; description: string; art: string }[] = [
-  { kind: "mass", title: "This Sunday's Mass", description: "Readings by reference, responses, creed, and hymn slots.", art: "/featured/mass-card.jpg" },
-  { kind: "rosary", title: "Rosary", description: "Today's mystery or a set of mysteries, full or simplified.", art: "/featured/rosary-card.jpg" },
+  { kind: "mass", title: "This Sunday's Mass", description: "Readings by reference, responses, creed, and hymn slots.", art: "/featured/mass-card.svg" },
+  { kind: "rosary", title: "Rosary", description: "Today's mystery or a set of mysteries, full or simplified.", art: "/featured/rosary-card.svg" },
 ];
 
 export default function Home() {
@@ -57,10 +57,6 @@ export default function Home() {
 
   const createFeatured = (draft: FeaturedDraft) => {
     const a = applyFeaturedDraft(blankAssembly(preferredFont || undefined), draft);
-    if (logoPreference) {
-      a.logo = structuredClone(logoPreference);
-      a.showLogo = true;
-    }
     setAssemblies((l) => [...l, a]);
     setDiscoveryEligible(true);
     router.push(`/assembly/${a.id}`);
@@ -149,7 +145,7 @@ export default function Home() {
               <li key={f.kind}>
                 <button type="button" className="card card-interactive group flex w-full flex-col overflow-hidden text-left" onClick={() => setFeaturedKind(f.kind)}>
                   <span className="relative block aspect-[16/9] w-full overflow-hidden">
-                    <Image src={f.art} alt="" fill sizes="(min-width: 640px) 50vw, 100vw" className="object-cover transition-transform duration-700 group-hover:scale-[1.03]" />
+                    <Image src={f.art} alt="" fill unoptimized sizes="(min-width: 640px) 50vw, 100vw" className="object-cover transition-transform duration-700 group-hover:scale-[1.03]" />
                   </span>
                   <span className="block p-6">
                     <span className="block font-display text-2xl leading-tight text-stone-900">{f.title}</span>

@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+  <defs>
+    <linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#121a33"/>
+      <stop offset=".55" stop-color="#2a3c63"/>
+      <stop offset="1" stop-color="#43587f"/>
+    </linearGradient>
+    <linearGradient id="haze" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9fb4da" stop-opacity="0"/>
+      <stop offset="1" stop-color="#9fb4da" stop-opacity=".22"/>
+    </linearGradient>
+    <radialGradient id="sacredGlow">
+      <stop offset="0" stop-color="#ffe2a0" stop-opacity=".32"/>
+      <stop offset="1" stop-color="#ffe2a0" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="wallGlow">
+      <stop offset="0" stop-color="#f2cc84" stop-opacity=".4"/>
+      <stop offset="1" stop-color="#f2cc84" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="vignette" cx=".5" cy=".45" r=".78">
+      <stop offset=".6" stop-color="#050815" stop-opacity="0"/>
+      <stop offset="1" stop-color="#050815" stop-opacity=".5"/>
+    </radialGradient>
+    <linearGradient id="hillA" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1e2d4b"/>
+      <stop offset="1" stop-color="#101a2e"/>
+    </linearGradient>
+    <linearGradient id="bead" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff3d1"/>
+      <stop offset="1" stop-color="#d9b56e"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#b8903f"/>
+      <stop offset=".5" stop-color="#f1d08a"/>
+      <stop offset="1" stop-color="#a77e35"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1600" height="900" fill="url(#dusk)"/>
+  <rect y="520" width="1600" height="300" fill="url(#haze)"/>
+  <circle cx="800" cy="420" r="470" fill="url(#sacredGlow)"/>
+  <ellipse cx="800" cy="420" rx="340" ry="250" fill="url(#wallGlow)"/>
+
+  <g fill="#ffe7a8" opacity=".5">
+    <circle cx="180" cy="130" r="2.4"/>
+    <circle cx="420" cy="80" r="1.8"/>
+    <circle cx="1220" cy="120" r="2.2"/>
+    <circle cx="1420" cy="240" r="1.6"/>
+    <circle cx="1510" cy="90" r="2"/>
+  </g>
+
+  <path d="M0 720Q300 640 600 700T1200 690T1600 700V900H0Z" fill="url(#hillA)"/>
+  <path d="M0 790Q400 720 800 790T1600 770V900H0Z" fill="#0b1426"/>
+
+  <ellipse cx="800" cy="420" rx="320" ry="230" fill="none" stroke="#e8c98a" stroke-width="2" opacity=".5"/>
+  <g fill="url(#bead)">
+    <circle cx="1120" cy="420" r="11"/><circle cx="1109" cy="480" r="11"/><circle cx="1077" cy="535" r="11"/>
+    <circle cx="1026" cy="583" r="11"/><circle cx="960" cy="619" r="11"/><circle cx="883" cy="642" r="11"/>
+    <circle cx="717" cy="642" r="11"/><circle cx="640" cy="619" r="11"/><circle cx="574" cy="583" r="11"/>
+    <circle cx="523" cy="535" r="11"/><circle cx="491" cy="480" r="11"/><circle cx="480" cy="420" r="11"/>
+    <circle cx="491" cy="361" r="11"/><circle cx="523" cy="305" r="11"/><circle cx="574" cy="257" r="11"/>
+    <circle cx="640" cy="221" r="11"/><circle cx="717" cy="198" r="11"/><circle cx="883" cy="198" r="11"/>
+    <circle cx="960" cy="221" r="11"/><circle cx="1026" cy="257" r="11"/><circle cx="1077" cy="305" r="11"/>
+    <circle cx="1109" cy="361" r="11"/>
+  </g>
+  <circle cx="800" cy="650" r="17" fill="url(#bead)"/>
+  <g fill="url(#gold)">
+    <rect x="792" y="672" width="16" height="130" rx="4"/>
+    <rect x="752" y="706" width="96" height="14" rx="4"/>
+  </g>
+
+  <rect width="1600" height="900" fill="url(#vignette)"/>
+</svg>

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { rosaryDraft, type FeaturedDraft, type RosaryChoice, type RosaryVersion } from "@/lib/featured";
+import { rosaryDraft, type DeckTheme, type FeaturedDraft, type RosaryChoice, type RosaryVersion } from "@/lib/featured";
+import { useLocalStore } from "@/lib/store";
 import { Modal } from "@/components/Modal";
 
 export type FeaturedKind = "mass" | "rosary";
@@ -19,6 +20,11 @@ const VERSION_OPTIONS: { value: RosaryVersion; title: string; detail: string }[]
   { value: "simplified", title: "Simplified version", detail: "One slide per decade" },
 ];
 
+const THEME_OPTIONS: { value: DeckTheme; title: string; detail: string }[] = [
+  { value: "light", title: "Light", detail: "Soft cream background, best for bright rooms" },
+  { value: "dark", title: "Dark", detail: "Deep blue background, best for dim sanctuaries" },
+];
+
 const OPTION_CLASS = "flex cursor-pointer items-center gap-3 py-1.5 text-stone-800";
 
 export function FeaturedDialog({ onClose, onCreate }: {
@@ -27,6 +33,7 @@ export function FeaturedDialog({ onClose, onCreate }: {
 }) {
   const [rosaryChoice, setRosaryChoice] = useState<RosaryChoice>("today");
   const [version, setVersion] = useState<RosaryVersion>("full");
+  const [theme, setTheme] = useLocalStore<DeckTheme>("worship.rosaryTheme", "dark");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -34,7 +41,8 @@ export function FeaturedDialog({ onClose, onCreate }: {
     setBusy(true);
     setError("");
     try {
-      onCreate(await rosaryDraft(rosaryChoice, version));
+      const draft = await rosaryDraft(rosaryChoice, version, theme);
+      onCreate(draft);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not generate this assembly.");
       setBusy(false);
@@ -74,6 +82,24 @@ export function FeaturedDialog({ onClose, onCreate }: {
               className="size-4 accent-[var(--accent)]"
               checked={version === option.value}
               onChange={() => setVersion(option.value)}
+            />
+            <span className="flex-1">
+              {option.title}
+              <span className="block text-xs text-stone-500">{option.detail}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <fieldset className="mt-5 space-y-2" disabled={busy}>
+        <legend className="eyebrow mb-2">Slide background</legend>
+        {THEME_OPTIONS.map((option) => (
+          <label key={option.value} className={OPTION_CLASS}>
+            <input
+              type="radio"
+              name="rosary-theme"
+              className="size-4 accent-[var(--accent)]"
+              checked={theme === option.value}
+              onChange={() => setTheme(option.value)}
             />
             <span className="flex-1">
               {option.title}

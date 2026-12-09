@@ -250,16 +250,27 @@ const PREMIUM_TEMPLATES: Template[] = [
   },
 ];
 
+// Light and dark variants of each featured deck, so text contrast suits the projector.
 const FEATURED_TEMPLATES: Template[] = [
   {
-    id: "sanctuary", name: "Sanctuary", bg: "F7F2E8", fg: "2B2620", accent: "A8803E",
+    id: "sanctuary", name: "Sanctuary Light", bg: "FAF6ED", fg: "2B2620", accent: "8A6A33",
     fontTitle: "Georgia", fontBody: "Inter", dir: "/featured",
-    backgrounds: [{ id: "sanctuary-soft", name: "Sanctuary", src: "mass-background.jpg" }],
+    backgrounds: [{ id: "sanctuary-light", name: "Sanctuary Light", src: "sanctuary-light.svg" }],
   },
   {
-    id: "vigil", name: "Vigil", bg: "14213A", fg: "F4EFE4", accent: "E3C47E",
+    id: "sanctuary-dark", name: "Sanctuary Dark", bg: "2B2113", fg: "F6EEDC", accent: "D9B56E",
     fontTitle: "Georgia", fontBody: "Inter", dir: "/featured",
-    backgrounds: [{ id: "vigil-soft", name: "Vigil", src: "rosary-background.jpg" }],
+    backgrounds: [{ id: "sanctuary-dark", name: "Sanctuary Dark", src: "sanctuary-dark.svg" }],
+  },
+  {
+    id: "vigil", name: "Vigil Dark", bg: "1C2A48", fg: "F4EFE4", accent: "E3C47E",
+    fontTitle: "Georgia", fontBody: "Inter", dir: "/featured",
+    backgrounds: [{ id: "vigil-dark", name: "Vigil Dark", src: "vigil-dark.svg" }],
+  },
+  {
+    id: "vigil-light", name: "Vigil Light", bg: "F4F7FB", fg: "1B2540", accent: "3D5A8A",
+    fontTitle: "Georgia", fontBody: "Inter", dir: "/featured",
+    backgrounds: [{ id: "vigil-light", name: "Vigil Light", src: "vigil-light.svg" }],
   },
 ];
 

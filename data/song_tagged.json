@@ -620,7 +620,7 @@
     "language": "english",
     "tempo": "medium",
     "energy": 4,
-    "tags": ["kingship", "adoration", "majesty"]
+    "tags": ["kingship", "adoration", "majesty", "recessional"]
   },
   {
     "id": "dahil-may-pag-ibig",
@@ -1012,7 +1012,7 @@
     "language": "english",
     "tempo": "slow",
     "energy": 2,
-    "tags": ["calling", "mission", "service", "obedience"]
+    "tags": ["calling", "mission", "service", "obedience", "entrance"]
   },
   {
     "id": "here-i-am-lord-x",
@@ -1537,7 +1537,7 @@
     "language": "english",
     "tempo": "medium",
     "energy": 4,
-    "tags": ["cross", "salvation", "discipleship"]
+    "tags": ["cross", "salvation", "discipleship", "recessional"]
   },
   {
     "id": "lift-up-your-heads-o-gates",
@@ -3360,5 +3360,31 @@
     "tempo": "medium",
     "energy": 4,
     "tags": ["faith", "perseverance", "discipleship"]
-  }
+  },
+  {"id": "gather-us-in", "language": "english", "tempo": "medium", "energy": 2, "tags": ["entrance", "community", "worship"]},
+  {"id": "all-are-welcome", "language": "english", "tempo": "medium", "energy": 3, "tags": ["entrance", "community"]},
+  {"id": "holy-god-we-praise-thy-name", "language": "english", "tempo": "medium", "energy": 3, "tags": ["entrance", "praise", "worship"]},
+  {"id": "sing-to-the-mountains", "language": "english", "tempo": "fast", "energy": 4, "tags": ["entrance", "praise", "joy"]},
+  {"id": "praise-to-the-lord-the-almighty", "language": "english", "tempo": "medium", "energy": 3, "tags": ["entrance", "praise", "worship"]},
+  {"id": "alleluia-sing-to-jesus", "language": "english", "tempo": "medium", "energy": 3, "tags": ["entrance", "praise", "jesus"]},
+  {"id": "joyful-joyful-we-adore-thee", "language": "english", "tempo": "fast", "energy": 4, "tags": ["entrance", "praise", "joy"]},
+  {"id": "we-come-to-your-feast", "language": "english", "tempo": "slow", "energy": 2, "tags": ["offertory", "eucharist", "communion"]},
+  {"id": "gifts-of-finest-wheat", "language": "english", "tempo": "slow", "energy": 2, "tags": ["offertory", "communion", "eucharist"]},
+  {"id": "we-remember", "language": "english", "tempo": "slow", "energy": 2, "tags": ["offertory", "eucharist", "memorial"]},
+  {"id": "lord-accept-the-gifts-we-offer", "language": "english", "tempo": "slow", "energy": 2, "tags": ["offertory", "eucharist", "worship"]},
+  {"id": "one-bread-one-body", "language": "english", "tempo": "slow", "energy": 2, "tags": ["communion", "eucharist", "community"]},
+  {"id": "eat-this-bread", "language": "english", "tempo": "slow", "energy": 2, "tags": ["communion", "eucharist", "jesus"]},
+  {"id": "panis-angelicus", "language": "latin", "tempo": "slow", "energy": 1, "tags": ["communion", "eucharist", "adoration"]},
+  {"id": "soul-of-my-savior", "language": "english", "tempo": "slow", "energy": 1, "tags": ["communion", "eucharist", "adoration"]},
+  {"id": "go-make-of-all-disciples", "language": "english", "tempo": "fast", "energy": 4, "tags": ["recessional", "mission", "discipleship"]},
+  {"id": "sent-forth-by-gods-blessing", "language": "english", "tempo": "fast", "energy": 4, "tags": ["recessional", "mission", "blessing"]},
+  {"id": "sing-with-all-the-saints-in-glory", "language": "english", "tempo": "fast", "energy": 4, "tags": ["recessional", "praise", "saints"]},
+  {"id": "hail-holy-queen-enthroned-above", "language": "english", "tempo": "slow", "energy": 2, "tags": ["mary", "marian", "rosary"]},
+  {"id": "immaculate-mary", "language": "english", "tempo": "medium", "energy": 2, "tags": ["mary", "marian", "rosary"]},
+  {"id": "ave-maria", "language": "latin", "tempo": "slow", "energy": 1, "tags": ["mary", "marian", "rosary"]},
+  {"id": "salve-regina", "language": "latin", "tempo": "slow", "energy": 1, "tags": ["mary", "marian", "rosary"]},
+  {"id": "daily-daily-sing-to-mary", "language": "english", "tempo": "medium", "energy": 3, "tags": ["mary", "marian", "rosary"]},
+  {"id": "tantum-ergo", "language": "latin", "tempo": "slow", "energy": 1, "tags": ["adoration", "eucharist", "benediction"]},
+  {"id": "o-salutaris-hostia", "language": "latin", "tempo": "slow", "energy": 1, "tags": ["adoration", "eucharist", "benediction"]},
+  {"id": "adoro-te-devote", "language": "latin", "tempo": "slow", "energy": 1, "tags": ["adoration", "eucharist", "eucharistic"]}
 ]

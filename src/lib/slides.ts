@@ -1,4 +1,4 @@
-import type { Assembly, Celebrant, Slide, TextBox } from "./types";
+import type { Assembly, AssemblySong, Celebrant, Slide, TextBox } from "./types";
 import { uid } from "./store";
 import { chunkLines, DEFAULT_LINES } from "./lyrics";
 import { gospelForAssembly, paginateReading } from "./gospel";
@@ -37,13 +37,30 @@ export function buildSlides(a: Assembly): Slide[] {
   const add = (kind: Slide["kind"], title: string, body: string, key: string) =>
     s.push({ id: uid(), kind, title, body, source: { id: key, title, body } });
 
+  // Lyric slides for a song; `emptyBody` fills in when the song has no lyrics yet.
+  const songSlides = (song: AssemblySong, emptyBody?: string): Slide[] => {
+    const title = song.title;
+    const out: Slide[] = [{ id: uid(), kind: "song", songUid: song.uid, title, body: "", layout: "title-only", source: { id: `song:${song.uid}:title`, title, body: "" } }];
+    const pages = chunkLines(song.slides, song.lines ?? DEFAULT_LINES);
+    (pages.length || !emptyBody ? pages : [emptyBody]).forEach((body, i) => {
+      out.push({ id: uid(), kind: "song", songUid: song.uid, title, body, source: { id: `song:${song.uid}:${i}`, title, body } });
+    });
+    return out;
+  };
+  const linkedSongs = new Set((a.plan ?? []).map((item) => item.songUid).filter(Boolean));
+
   if (a.includeWelcome) {
     add("welcome", a.title || "Welcome", [a.activity, formatDate(a.date)].filter(Boolean).join("\n"), "welcome");
   }
   if (a.includeTheme && a.theme.trim()) add("theme", "Theme", a.theme.trim(), "theme");
 
   for (const item of a.plan ?? []) {
-    const pages = paginateReading(item.body, PLAN_BODY);
+    const linked = item.songUid ? a.songs.find((song) => song.uid === item.songUid) : undefined;
+    if (linked) {
+      s.push(...songSlides(linked, "Lyrics to be added"));
+      continue;
+    }
+    const pages = (item.pages ?? [item.body]).flatMap((page) => paginateReading(page, PLAN_BODY));
     (pages.length ? pages : [item.body]).forEach((body, i) => {
       s.push({
         id: uid(),
@@ -68,11 +85,8 @@ export function buildSlides(a: Assembly): Slide[] {
   }
 
   for (const song of a.songs) {
-    const title = song.title;
-    s.push({ id: uid(), kind: "song", songUid: song.uid, title, body: "", layout: "title-only", source: { id: `song:${song.uid}:title`, title, body: "" } });
-    chunkLines(song.slides, song.lines ?? DEFAULT_LINES).forEach((body, i) => {
-      s.push({ id: uid(), kind: "song", songUid: song.uid, title, body, source: { id: `song:${song.uid}:${i}`, title, body } });
-    });
+    if (linkedSongs.has(song.uid)) continue;
+    s.push(...songSlides(song));
   }
 
   for (const ann of a.announcements.filter((x) => x.show && x.text.trim())) {

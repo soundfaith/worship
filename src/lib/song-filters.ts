@@ -4,7 +4,7 @@ export const SONG_THEMES = [
   "praise", "worship", "adoration", "love", "hope", "faith", "trust", "healing",
   "holy-spirit", "mission", "community", "family", "unity", "salvation", "cross",
   "eucharist", "mary", "christmas", "advent", "resurrection", "joy", "victory",
-  "surrender", "service", "discipleship",
+  "surrender", "service", "discipleship", "entrance", "offertory", "communion", "recessional",
 ] as const;
 
 export type SongTheme = typeof SONG_THEMES[number];

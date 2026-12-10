@@ -5,9 +5,11 @@ import { uid } from "@/lib/store";
 import { contentPatch } from "@/lib/slides";
 import { DEFAULT_SONG_FILTERS, type SongTheme } from "@/lib/song-filters";
 import { useSongSearch } from "@/lib/useSongs";
+import { useCommunityAccess } from "@/lib/community-access";
 import type { Song } from "@/lib/types";
 import { Icon } from "./Icon";
 import { Modal } from "./Modal";
+import { CommunityAccessDialog } from "./CommunityAccessDialog";
 import { SongFilterPanel } from "./SongFilters";
 import { SongResult } from "./SongResult";
 import { Section, type TabProps } from "./ui";
@@ -81,6 +83,7 @@ function HymnPicker({ slot, currentSongId, onPick, onClose }: {
     themes: [slot.tag as SongTheme],
   });
 
+  const access = useCommunityAccess();
   const pick = async (id: string) => {
     if (choosing) return;
     setChoosing(id);
@@ -100,6 +103,7 @@ function HymnPicker({ slot, currentSongId, onPick, onClose }: {
   };
 
   return (
+    <>
     <Modal labelledBy="hymn-picker-title" onClose={onClose} className="song-picker-modal">
       <div className="song-picker-content flex flex-col">
         <header className="shrink-0 border-b border-stone-200 px-5 pb-4 pt-5 sm:px-6 sm:pt-6">
@@ -130,7 +134,7 @@ function HymnPicker({ slot, currentSongId, onPick, onClose }: {
             <li key={song.id}>
               <SongResult
                 s={song}
-                onClick={() => void pick(song.id)}
+                onClick={() => access.guard(song, () => void pick(song.id))}
                 disabled={!!choosing}
                 active={song.id === currentSongId}
                 right={choosing === song.id
@@ -144,5 +148,7 @@ function HymnPicker({ slot, currentSongId, onPick, onClose }: {
         </ul>
       </div>
     </Modal>
+    {access.dialogOpen && <CommunityAccessDialog onConfirm={access.confirm} onCancel={access.cancel} />}
+    </>
   );
 }

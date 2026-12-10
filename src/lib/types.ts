@@ -75,6 +75,7 @@ export interface Slide {
   font?: string;
   textColor?: string;
   layout?: LayoutName; // overrides the page layout chosen from the slide kind
+  hideTitle?: boolean; // shows only the body, for slides whose title adds nothing
 }
 
 export interface SongMetadata {
@@ -82,6 +83,7 @@ export interface SongMetadata {
   tempo?: "slow" | "medium" | "fast";
   energy?: number;
   tags?: string[];
+  visibility?: "public" | "community"; // community songs need a one-time acknowledgement before opening
 }
 
 export interface SongIndexEntry extends SongMetadata {
@@ -154,6 +156,7 @@ export interface PlanItem {
   // Optional explicit slide breaks: each page is one slide (long pages still split to fit).
   pages?: string[];
   layout: LayoutName;
+  hideTitle?: boolean;
   // A hymn slot linked to a song in Assembly.songs; its lyrics are shown at this point in the deck.
   songUid?: string;
 }

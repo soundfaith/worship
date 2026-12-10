@@ -370,6 +370,14 @@ select.input option { background: var(--surface); color: var(--st-800); }
   *:focus::-webkit-scrollbar-thumb, *:focus-within::-webkit-scrollbar-thumb, *.is-scrolling::-webkit-scrollbar-thumb { background: var(--st-400); }
 }
 
+/* Unlayered, so it overrides the global thin scrollbar rule above. */
+.no-scrollbar {
+  scrollbar-width: none !important;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 .slides-nav-scroll {
   scrollbar-width: thin !important;
   scrollbar-color: var(--st-300) color-mix(in srgb, var(--st-200) 40%, transparent) !important;

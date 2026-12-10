@@ -68,6 +68,7 @@ export function buildSlides(a: Assembly): Slide[] {
         title: item.title,
         body,
         layout: item.layout,
+        ...(item.hideTitle ? { hideTitle: true } : {}),
         groupId: item.id,
         source: { id: `plan:${item.id}:${i}`, title: item.title, body },
       });

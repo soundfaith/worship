@@ -7,6 +7,8 @@ import { contentPatch } from "@/lib/slides";
 import { useSongSearch } from "@/lib/useSongs";
 import { Icon, IconButton } from "./Icon";
 import { Modal } from "./Modal";
+import { CommunityAccessDialog } from "./CommunityAccessDialog";
+import { useCommunityAccess } from "@/lib/community-access";
 import { Section, type TabProps } from "./ui";
 import { SongPreview } from "./SongPreview";
 import { SongResult } from "./SongResult";
@@ -52,6 +54,7 @@ export function SongsTab({ a, update }: TabProps) {
     };
   }, []);
 
+  const access = useCommunityAccess();
   const add = async (id: string) => {
     if (adding || a.songs.some((song) => song.songId === id)) return;
     setAdding(id);
@@ -234,7 +237,7 @@ export function SongsTab({ a, update }: TabProps) {
                   <li key={song.id}>
                     <SongResult
                       s={song}
-                      onClick={() => void add(song.id)}
+                      onClick={() => access.guard(song, () => void add(song.id))}
                       disabled={added || !!adding}
                       right={added
                         ? <span className="shrink-0 text-xs font-medium text-accent">Added</span>
@@ -252,6 +255,7 @@ export function SongsTab({ a, update }: TabProps) {
           </div>
         </Modal>
       )}
+      {access.dialogOpen && <CommunityAccessDialog onConfirm={access.confirm} onCancel={access.cancel} />}
     </div>
   );
 }

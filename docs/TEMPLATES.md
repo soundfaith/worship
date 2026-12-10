@@ -22,6 +22,8 @@ again on Windows before deploying; the build fails if it cannot prepare missing 
 
 ## Built-in designs
 
+The artwork decks **Basilica**, **Ivory Cathedral**, and **Vesper Rose** use generated SVG backgrounds (rose window, lancets, gold filigree) in `public/premium`, and are listed first. Regenerate them and the home-page cards with `node scripts/premium-art.mjs`. The older designs below remain until these replace them.
+
 Assembly includes the **Atelier**, **Nocturne**, **Olive**, **Pilgrim**, **Lumen**, **Stillwater**,
 **Solstice**, **Cathedral**, **Terra**, and **Meadow** design sets, with composed title, lyric, text,
 and image layouts. Pilgrim, Lumen, Stillwater, Solstice, Cathedral, Terra, and Meadow include

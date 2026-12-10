@@ -1,4 +1,6 @@
 "use client";
+import { useCommunityAccess } from "@/lib/community-access";
+import { CommunityAccessDialog } from "@/components/CommunityAccessDialog";
 import { Fragment, useState } from "react";
 import { uid } from "@/lib/store";
 import { chunkLines, DEFAULT_LINES, splitLyrics } from "@/lib/lyrics";
@@ -22,6 +24,7 @@ const letterOf = (label: string) => {
 export default function SongsPage() {
   const [q, setQ] = useState("");
   const { results, total, setCustom, getSong, loading, searching, searchError, filters, setFilters } = useSongSearch(q);
+  const access = useCommunityAccess();
   const [open, setOpen] = useState<Song | null>(null);
   const [lines, setLines] = useState(DEFAULT_LINES);
   const [templateId, setTemplateId] = useState(DEFAULT_TEMPLATE);
@@ -115,10 +118,10 @@ export default function SongsPage() {
                   )}
                   <li className="group/row flex items-center gap-1 pr-1">
                     <div className="min-w-0 flex-1">
-                      <SongResult s={s} active={open?.id === s.id} onClick={() => view(s.id)} />
+                      <SongResult s={s} active={open?.id === s.id} onClick={() => access.guard(s, () => view(s.id))} />
                     </div>
                     <span className="flex shrink-0 transition-opacity sm:opacity-0 sm:focus-within:opacity-100 sm:group-hover/row:opacity-100">
-                      <IconButton icon="copy" label="Duplicate song" onClick={() => toDraft(s.id, true)} />
+                      <IconButton icon="copy" label="Duplicate song" onClick={() => access.guard(s, () => toDraft(s.id, true))} />
                       {s.custom && (
                         <>
                           <IconButton icon="edit" label="Edit song" onClick={() => toDraft(s.id, false)} />
@@ -133,6 +136,7 @@ export default function SongsPage() {
             {!loading && !searching && !searchError && results.length === 0 && <li className="p-6 text-center text-sm text-stone-400">No songs found.</li>}
           </ul>
         </div>
+        {access.dialogOpen && <CommunityAccessDialog onConfirm={access.confirm} onCancel={access.cancel} />}
         {deleteSong && <ConfirmDialog title="Delete song?" message={`“${deleteSong.title}” will be permanently deleted from this browser's song library.`} confirmLabel="Delete song" onCancel={() => setDeleteSong(null)} onConfirm={() => {
           setCustom((songs) => songs.filter((song) => song.id !== deleteSong.id));
           if (open?.id === deleteSong.id) setOpen(null);

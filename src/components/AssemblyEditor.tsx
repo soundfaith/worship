@@ -112,7 +112,7 @@ export function AssemblyEditor({ id }: { id: string }) {
           <h1 className="mt-2 truncate font-display text-2xl font-medium tracking-tight text-stone-900 sm:text-3xl">{a.title}</h1>
         </div>
         <Link href="/" aria-label="Home" title="Home" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-stone-400 transition hover:bg-stone-100 hover:text-stone-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
-          <Icon name="home" className="h-5 w-5" />
+          <Icon name="home" className="h-6 w-6" />
         </Link>
       </header>
       {(exportError || presentationError) && tab !== "Slides" && (

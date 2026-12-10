@@ -159,7 +159,7 @@ export default function Home() {
               </button>
             </div>
           </div>
-          <ul ref={featuredTrack} className="-my-2 flex snap-x snap-mandatory gap-4 overflow-x-auto py-2 [scrollbar-width:none] sm:gap-6 [&::-webkit-scrollbar]:hidden">
+          <ul ref={featuredTrack} className="-my-2 flex snap-x snap-mandatory gap-4 overflow-x-auto py-2 no-scrollbar sm:gap-6">
             {FEATURED.map((f) => (
               <li key={f.kind} className="w-[82%] shrink-0 snap-start sm:w-[44%]">
                 <button type="button" className="card card-interactive group flex w-full flex-col overflow-hidden text-left" onClick={() => setFeaturedKind(f.kind)}>

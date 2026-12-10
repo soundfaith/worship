@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { DEFAULT_MASS_OPTIONS, massDraft, thisSundayIso, todayIso, type CreedChoice, type DeckTheme, type FeaturedDraft, type MassDateChoice, type MassOptions, type PenitentialChoice } from "@/lib/featured";
+import { DEFAULT_MASS_OPTIONS, massDraft, thisSundayIso, todayIso, type CreedChoice, type FeaturedDraft, type MassDateChoice, type MassOptions, type PenitentialChoice } from "@/lib/featured";
 import { formatDate } from "@/lib/slides";
 import { useLocalStore } from "@/lib/store";
 import { Modal } from "@/components/Modal";
@@ -15,11 +15,6 @@ const DATE_OPTIONS: { value: MassDateChoice; title: string }[] = [
 const CREED_OPTIONS: { value: CreedChoice; title: string }[] = [
   { value: "nicene", title: "Nicene Creed" },
   { value: "apostles", title: "Apostles' Creed" },
-];
-
-const THEME_OPTIONS: { value: DeckTheme; title: string; detail: string }[] = [
-  { value: "light", title: "Light", detail: "Soft cream background, best for bright rooms" },
-  { value: "dark", title: "Dark", detail: "Deep background, best for dim sanctuaries" },
 ];
 
 const PENITENTIAL_OPTIONS: { value: PenitentialChoice; title: string; detail?: string }[] = [
@@ -130,25 +125,6 @@ export function MassConfigDialog({ onClose, onCreate }: {
             <span>
               {option.title}
               {option.detail && <span className="block text-xs text-stone-500">{option.detail}</span>}
-            </span>
-          </label>
-        ))}
-      </fieldset>
-
-      <fieldset className="mt-4 space-y-0.5" disabled={busy}>
-        <legend className="eyebrow mb-1">Slide background</legend>
-        {THEME_OPTIONS.map((option) => (
-          <label key={option.value} className={OPTION_CLASS}>
-            <input
-              type="radio"
-              name="mass-theme"
-              className="size-4 accent-[var(--accent)]"
-              checked={options.theme === option.value}
-              onChange={() => update({ theme: option.value })}
-            />
-            <span className="flex-1">
-              {option.title}
-              <span className="block text-xs text-stone-500">{option.detail}</span>
             </span>
           </label>
         ))}

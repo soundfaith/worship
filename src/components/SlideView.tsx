@@ -112,7 +112,7 @@ export function SlideView({ slide, template: baseTemplate, className = "", font,
   const frame = `relative aspect-video w-full overflow-hidden rounded-xl shadow-sm ring-1 ring-black/10 dark:ring-white/10 ${className}`;
   const template = useMemo(() => (backdrop ? backdropTemplate(baseTemplate) : baseTemplate), [backdrop, baseTemplate]);
   const { kind, image, layout, textColor } = slide;
-  const found = useMemo(() => layoutFor(template, { kind, image, layout, textColor }), [template, kind, image, layout, textColor]);
+  const found = useMemo(() => layoutFor(template, { kind, image, layout, textColor, hideTitle: slide.hideTitle }), [template, kind, image, layout, textColor, slide.hideTitle]);
   const background = slide.backgroundImage || backdrop ? undefined : backgroundFor(template, slide, songIndex);
   const hasArtwork = template.id !== BLANK_TEMPLATE_ID;
   const photo = slide.backgroundImage?.data;

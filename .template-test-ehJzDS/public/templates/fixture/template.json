@@ -1,0 +1,179 @@
+{
+  "id": "fixture",
+  "name": "Fixture",
+  "bg": "FFFFFF",
+  "fg": "2A1B10",
+  "accent": "2A1B10",
+  "fontTitle": "Calibri",
+  "fontBody": "Inter",
+  "backgrounds": [
+    {
+      "id": "slide-1",
+      "name": "Slide 1",
+      "src": "slide-1.png"
+    },
+    {
+      "id": "slide-2",
+      "name": "Slide 2",
+      "src": "slide-2.png"
+    },
+    {
+      "id": "slide-3",
+      "name": "Slide 3",
+      "src": "slide-3.png"
+    },
+    {
+      "id": "slide-4",
+      "name": "Slide 4",
+      "src": "slide-4.png"
+    }
+  ],
+  "defaultBackgrounds": {
+    "cover": "slide-1",
+    "song": "slide-2",
+    "content": "slide-1",
+    "image": "slide-4"
+  },
+  "layouts": {
+    "cover": {
+      "bg": {
+        "type": "solid",
+        "color": "FFFFFF"
+      },
+      "shapes": [
+        {
+          "type": "image",
+          "x": 0,
+          "y": 0,
+          "w": 1,
+          "h": 1,
+          "src": "slide-1.png"
+        }
+      ],
+      "title": {
+        "size": 24,
+        "w": 0.375,
+        "color": "2A1B10",
+        "align": "left",
+        "y": 0.1333,
+        "x": 0.075,
+        "h": 0.1333
+      },
+      "body": {
+        "size": 28,
+        "w": 0.84,
+        "color": "2A1B10",
+        "align": "center",
+        "y": 0.34,
+        "x": 0.08,
+        "h": 0.5
+      },
+      "fitTitle": true
+    },
+    "song": {
+      "bg": {
+        "type": "solid",
+        "color": "FFFFFF"
+      },
+      "shapes": [
+        {
+          "type": "image",
+          "x": 0,
+          "y": 0,
+          "w": 1,
+          "h": 1,
+          "src": "slide-2.png"
+        }
+      ],
+      "title": {
+        "size": 40,
+        "w": 0.84,
+        "color": "FFFFFF",
+        "align": "center",
+        "y": 0.12,
+        "x": 0.08,
+        "h": 0.18
+      },
+      "body": {
+        "size": 28,
+        "w": 0.84,
+        "color": "FFFFFF",
+        "align": "center",
+        "y": 0.34,
+        "x": 0.08,
+        "h": 0.5
+      },
+      "fitTitle": true
+    },
+    "content": {
+      "bg": {
+        "type": "solid",
+        "color": "FFFFFF"
+      },
+      "shapes": [
+        {
+          "type": "image",
+          "x": 0,
+          "y": 0,
+          "w": 1,
+          "h": 1,
+          "src": "slide-1.png"
+        }
+      ],
+      "title": {
+        "size": 24,
+        "w": 0.375,
+        "color": "2A1B10",
+        "align": "left",
+        "y": 0.1333,
+        "x": 0.075,
+        "h": 0.1333
+      },
+      "body": {
+        "size": 28,
+        "w": 0.84,
+        "color": "2A1B10",
+        "align": "center",
+        "y": 0.34,
+        "x": 0.08,
+        "h": 0.5
+      },
+      "fitTitle": true
+    },
+    "image": {
+      "bg": {
+        "type": "solid",
+        "color": "FFFFFF"
+      },
+      "shapes": [
+        {
+          "type": "image",
+          "x": 0,
+          "y": 0,
+          "w": 1,
+          "h": 1,
+          "src": "slide-4.png"
+        }
+      ],
+      "title": {
+        "size": 13.5,
+        "w": 0.2083,
+        "color": "000000",
+        "align": "left",
+        "y": 0.2778,
+        "x": 0.0521,
+        "h": 0.0539
+      },
+      "body": {
+        "size": 13.5,
+        "w": 0.2083,
+        "color": "000000",
+        "align": "left",
+        "y": 0.0926,
+        "x": 0.0521,
+        "h": 0.0539
+      },
+      "fitTitle": true
+    }
+  }
+}

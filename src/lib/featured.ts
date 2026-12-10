@@ -4,23 +4,17 @@ import massSlides from "../data/mass-slides.json";
 export type MassDateChoice = "today" | "sunday" | "custom";
 export type CreedChoice = "nicene" | "apostles";
 export type PenitentialChoice = "confiteor" | "kyrie" | "omit";
-export type DeckTheme = "light" | "dark";
 
-// Template ids for each featured deck in light and dark versions.
-const DECK_TEMPLATE_IDS: Record<FeaturedId, Record<DeckTheme, string>> = {
-  mass: { light: "sanctuary", dark: "sanctuary-dark" },
-  rosary: { light: "vigil-light", dark: "vigil" },
-  "divine-mercy": { light: "mercy-light", dark: "mercy-dark" },
+// Each featured deck uses one premium artwork template.
+const DECK_TEMPLATE_IDS: Record<FeaturedId, string> = {
+  mass: "ivory",
+  rosary: "basilica",
+  "divine-mercy": "vesper",
 };
-
-export function deckTemplateIds(featured: FeaturedId): Record<DeckTheme, string> {
-  return DECK_TEMPLATE_IDS[featured];
-}
 
 export interface MassOptions {
   date: MassDateChoice;
   creed: CreedChoice;
-  theme: DeckTheme;
   penitential: PenitentialChoice;
   gloria: boolean;
   faithful: boolean;
@@ -32,7 +26,6 @@ export interface MassOptions {
 export const DEFAULT_MASS_OPTIONS: MassOptions = {
   date: "sunday",
   creed: "nicene",
-  theme: "light",
   penitential: "confiteor",
   gloria: true,
   faithful: true,
@@ -77,8 +70,8 @@ export type EditorStep = (typeof EDITOR_STEPS)[number];
 
 // Featured Mass starts at Songs (hymn slots) and Slides; featured Rosary and Divine Mercy only need Slides.
 export function editorStepsFor(featured?: FeaturedId): EditorStep[] {
-  if (featured === "mass") return ["Songs", "Slides"];
-  if (featured === "rosary" || featured === "divine-mercy") return ["Slides"];
+  if (featured === "mass") return ["Template", "Songs", "Slides"];
+  if (featured === "rosary" || featured === "divine-mercy") return ["Template", "Slides"];
   return [...EDITOR_STEPS];
 }
 
@@ -173,6 +166,9 @@ const MEMORIAL_ACCLAMATION = "Christ has died, Christ is risen, Christ will come
 const LAMB_OF_GOD = "Lamb of God, you take away the sins of the world, have mercy on us.\nLamb of God, you take away the sins of the world, have mercy on us.\nLamb of God, you take away the sins of the world, grant us peace.";
 const NOT_WORTHY = "Lord, I am not worthy that you should enter under my roof.\nBut only say the word and my soul shall be healed.";
 
+// Short responses and hymn hand-offs read better without a title.
+const UNTITLED_MASS_ITEMS = new Set(["greeting", "preface", "great-amen", "not-worthy", "blessing", "dismissal", "recessional"]);
+
 // Gloria is omitted on Sundays of Advent and Lent. Solemnities and feasts on weekdays are not detected from the dataset.
 export function gloriaApplies(dateIso: string, season: string) {
   const isSunday = new Date(`${dateIso}T00:00:00`).getDay() === 0;
@@ -233,7 +229,7 @@ export function massPlan(entry: ReadingsEntry, options: MassOptions): PlanItem[]
       hymn("recessional", "Recessional Hymn"),
     );
   }
-  return items;
+  return items.map((entry) => (UNTITLED_MASS_ITEMS.has(entry.id) ? { ...entry, hideTitle: true } : entry));
 }
 
 const HAIL_MARY = [
@@ -298,7 +294,7 @@ export function divineMercyPlan(version: RosaryVersion): PlanItem[] {
     centered("opening", "Opening Prayer", MERCY_OPENING),
     centered("opening-our-father", "Our Father", OUR_FATHER),
     centered("opening-hail-mary", "Hail Mary", HAIL_MARY),
-    centered("creed", "Apostles' Creed", "Recite the Apostles' Creed"),
+    paged("creed", "Apostles' Creed", massSlides["creed-apostles"]),
   ];
   for (let i = 0; i < 5; i++) {
     const n = i + 1;
@@ -357,23 +353,23 @@ export async function massDraft(options: MassOptions, customDate: string, now = 
     activity: `Mass · ${entry.season}`,
     date,
     plan: massPlan(entry, options),
-    templateId: DECK_TEMPLATE_IDS.mass[options.theme],
+    templateId: DECK_TEMPLATE_IDS.mass,
   };
 }
 
-export function divineMercyDraft(version: RosaryVersion, theme: DeckTheme = "dark", now = new Date()): FeaturedDraft {
+export function divineMercyDraft(version: RosaryVersion, now = new Date()): FeaturedDraft {
   return {
     featured: "divine-mercy",
     title: "Divine Mercy Chaplet",
     activity: `Divine Mercy · ${version === "full" ? "Full" : "Simplified"}`,
     date: todayIso(now),
     plan: divineMercyPlan(version),
-    templateId: DECK_TEMPLATE_IDS["divine-mercy"][theme],
+    templateId: DECK_TEMPLATE_IDS["divine-mercy"],
   };
 }
 
 export async function rosaryDraft(
-choice: RosaryChoice, version: RosaryVersion, theme: DeckTheme = "dark", now = new Date()): Promise<FeaturedDraft> {
+choice: RosaryChoice, version: RosaryVersion, now = new Date()): Promise<FeaturedDraft> {
   const date = todayIso(now);
   let set: MysterySet;
   if (choice === "today") {
@@ -388,6 +384,6 @@ choice: RosaryChoice, version: RosaryVersion, theme: DeckTheme = "dark", now = n
     activity: `Rosary · ${version === "full" ? "Full" : "Simplified"}`,
     date,
     plan: rosaryPlan(set, version),
-    templateId: DECK_TEMPLATE_IDS.rosary[theme],
+    templateId: DECK_TEMPLATE_IDS.rosary,
   };
 }

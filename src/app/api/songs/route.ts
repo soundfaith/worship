@@ -25,6 +25,7 @@ const entry = (s: Song) => ({
   tempo: s.tempo,
   energy: s.energy,
   tags: s.tags,
+  visibility: s.visibility,
 });
 
 // ?id=… full song · ?q=… ranked search (title first, then lyrics) · no params: lightweight index.

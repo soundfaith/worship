@@ -1,4 +1,4 @@
-import assert from "node:assert/strict";
+﻿import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
@@ -107,21 +107,21 @@ test("Mass plan takes Creed and Lord's Prayer slide breaks from mass-slides.json
 test("Kyrie, Gospel and Preface responses each become their own slide", () => {
   const plan = featured.massPlan(readings["2026-12-13"], featured.DEFAULT_MASS_OPTIONS);
   const base = { id: "a4", title: "", activity: "", date: "2026-12-13", theme: "x", includeWelcome: false, includeTheme: false, includeClosing: false, openingPrayerText: "", closingPrayerText: "", announcements: [], birthdays: [], anniversaries: [], songs: [], slides: null, prayerLeader: "" };
-  const built = slides.buildSlides(featured.applyFeaturedDraft(base, { featured: "mass", title: "Mass", activity: "Mass", date: "2026-12-13", plan, templateId: "sanctuary" }));
+  const built = slides.buildSlides(featured.applyFeaturedDraft(base, { featured: "mass", title: "Mass", activity: "Mass", date: "2026-12-13", plan, templateId: "ivory" }));
   const gospel = built.filter((s) => s.groupId === "gospel");
   assert.deepEqual(plain(gospel.map((s) => s.body)), plain(plan.find((item) => item.id === "gospel").pages));
   assert.equal(gospel.length, 3);
   const preface = built.filter((s) => s.groupId === "preface");
   assert.deepEqual(plain(preface.map((s) => s.body)), ["And with your spirit.", "We lift them up to the Lord.", "It is right and just."]);
   const kyrie = featured.massPlan(readings["2026-12-13"], { ...featured.DEFAULT_MASS_OPTIONS, penitential: "kyrie" });
-  const kyrieSlides = slides.buildSlides(featured.applyFeaturedDraft(base, { featured: "mass", title: "Mass", activity: "Mass", date: "2026-12-13", plan: kyrie, templateId: "sanctuary" })).filter((s) => s.groupId === "kyrie");
+  const kyrieSlides = slides.buildSlides(featured.applyFeaturedDraft(base, { featured: "mass", title: "Mass", activity: "Mass", date: "2026-12-13", plan: kyrie, templateId: "ivory" })).filter((s) => s.groupId === "kyrie");
   assert.equal(kyrieSlides.length, 3);
 });
 
 test("a hymn linked to a Mass slot appears once, at that slot, and shows a lyrics placeholder when empty", () => {
   const plan = featured.massPlan(readings["2026-12-13"], featured.DEFAULT_MASS_OPTIONS);
   const base = { id: "a2", title: "", activity: "", date: "2026-12-13", theme: "x", includeWelcome: false, includeTheme: false, includeClosing: false, openingPrayerText: "", closingPrayerText: "", announcements: [], birthdays: [], anniversaries: [], songs: [], slides: null, prayerLeader: "" };
-  const a = featured.applyFeaturedDraft(base, { featured: "mass", title: "Mass", activity: "Mass", date: "2026-12-13", plan, templateId: "sanctuary" });
+  const a = featured.applyFeaturedDraft(base, { featured: "mass", title: "Mass", activity: "Mass", date: "2026-12-13", plan, templateId: "ivory" });
   const song = { id: "gather-us-in", title: "GATHER US IN", slides: [] };
   const linked = { ...a, ...featured.assignHymn(a, "entrance", song, "u-gather") };
   const built = slides.buildSlides(linked);
@@ -134,7 +134,7 @@ test("a hymn linked to a Mass slot appears once, at that slot, and shows a lyric
 test("clearing a Mass hymn slot removes its song from the assembly", () => {
   const plan = featured.massPlan(readings["2026-12-13"], featured.DEFAULT_MASS_OPTIONS);
   const base = { id: "a3", title: "", activity: "", date: "2026-12-13", theme: "x", includeWelcome: false, includeTheme: false, includeClosing: false, openingPrayerText: "", closingPrayerText: "", announcements: [], birthdays: [], anniversaries: [], songs: [], slides: null, prayerLeader: "" };
-  const a = featured.applyFeaturedDraft(base, { featured: "mass", title: "Mass", activity: "Mass", date: "2026-12-13", plan, templateId: "sanctuary" });
+  const a = featured.applyFeaturedDraft(base, { featured: "mass", title: "Mass", activity: "Mass", date: "2026-12-13", plan, templateId: "ivory" });
   const linked = { ...a, ...featured.assignHymn(a, "entrance", { id: "x", title: "X", slides: [] }, "u-x") };
   const cleared = { ...linked, ...featured.assignHymn(linked, "entrance", null, "") };
   assert.equal(cleared.songs.length, 0);
@@ -153,8 +153,8 @@ test("Lent gospel acclamation uses the Lenten text instead of Alleluia", () => {
 test("featured assemblies generate plan slides and skip full-text blocks", () => {
   const base = { id: "a1", title: "", activity: "", date: "", theme: "x", includeWelcome: true, includeTheme: true, includeClosing: true, openingPrayerText: "", closingPrayerText: "", songs: [], announcements: [], birthdays: [], anniversaries: [], slides: null, gospel: undefined };
   const draft = featured.rosaryPlan("joyful", "simplified");
-  const assembly = featured.applyFeaturedDraft({ ...base, prayerLeader: "" }, { featured: "rosary", title: "Rosary", activity: "Rosary", date: "2026-12-13", plan: draft, templateId: "vigil" });
-  assert.equal(assembly.templateId, "vigil");
+  const assembly = featured.applyFeaturedDraft({ ...base, prayerLeader: "" }, { featured: "rosary", title: "Rosary", activity: "Rosary", date: "2026-12-13", plan: draft, templateId: "basilica" });
+  assert.equal(assembly.templateId, "basilica");
   assert.equal(assembly.featured, "rosary");
   const built = slides.buildSlides(assembly);
   assert.ok(built.every((s) => s.kind !== "prayer" && s.kind !== "gospel" && s.kind !== "theme" && s.kind !== "closing"));
@@ -163,9 +163,9 @@ test("featured assemblies generate plan slides and skip full-text blocks", () =>
 });
 
 test("featured Mass opens on Songs and Slides, featured Rosary only on Slides", () => {
-  assert.deepEqual([...featured.editorStepsFor("mass")], ["Songs", "Slides"]);
-  assert.deepEqual([...featured.editorStepsFor("rosary")], ["Slides"]);
-  assert.deepEqual([...featured.editorStepsFor("divine-mercy")], ["Slides"]);
+  assert.deepEqual([...featured.editorStepsFor("mass")], ["Template", "Songs", "Slides"]);
+  assert.deepEqual([...featured.editorStepsFor("rosary")], ["Template", "Slides"]);
+  assert.deepEqual([...featured.editorStepsFor("divine-mercy")], ["Template", "Slides"]);
   assert.deepEqual([...featured.editorStepsFor(undefined)], ["Template", "Content", "Songs", "Slides"]);
 });
 
@@ -177,6 +177,11 @@ test("divine mercy chaplet has five decades and ends with Holy God and the closi
   assert.equal(simplified.filter((item) => /^decade-\d$/.test(item.id)).length, 5);
   assert.ok(simplified.length < full.length);
 });
+
+test("divine mercy chaplet prints the Apostles' Creed text rather than a cue", () => {
+  const creed = featured.divineMercyPlan("full").find((item) => item.id === "creed");
+  assert.ok(creed.pages[0].startsWith("I believe in God, the Father almighty"));
+}); 
 
 test("full rosary has five decades of prayers and ends with Hail Holy Queen", () => {
   const full = featured.rosaryPlan("sorrowful", "full");
